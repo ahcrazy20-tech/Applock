@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">AppLock</string>
+    <string name="unlock_title">Authentication Required</string>
+    <string name="unlock_subtitle">Confirm your biometric to open this app</string>
+    <string name="enable_permissions">Grant Permissions</string>
+    <string name="permissions_desc">AppLock requires Usage Stats and Overlay permissions to protect your apps.</string>
+</resources>
