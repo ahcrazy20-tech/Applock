@@ -26,6 +26,10 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".UnlockActivity"
+            android:exported="false" />
+
         <service
             android:name=".AppLockService"
             android:enabled="true"
