@@ -74,7 +74,6 @@ public class AppLockService extends Service {
     }
 
     @Nullable
-    @Binding
     @Override
     public IBinder onBind(Intent intent) {
         return null;
