@@ -22,7 +22,7 @@ jobs:
         cache: gradle
 
     - name: Build with Gradle
-      run: gradle app:assembleDebug
+      run: ./gradlew app:assembleDebug
 
     - name: Upload APK Artifact
       uses: actions/upload-artifact@v4
