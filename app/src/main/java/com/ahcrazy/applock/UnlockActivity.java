@@ -1,5 +1,6 @@
 package com.ahcrazy.applock;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.widget.Button;
 import android.widget.Toast;
@@ -13,6 +14,8 @@ import java.util.concurrent.Executor;
 
 public class UnlockActivity extends AppCompatActivity {
 
+    private boolean authenticated = false;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -22,6 +25,23 @@ public class UnlockActivity extends AppCompatActivity {
         btnUnlock.setOnClickListener(v -> showBiometricPrompt());
 
         showBiometricPrompt();
+    }
+
+    @Override
+    public void onBackPressed() {
+        // The back button must not dismiss the lock screen, otherwise the locked app stays reachable.
+        showBiometricPrompt();
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (!authenticated && !isFinishing()) {
+            // The user pressed home / recents to slip past the lock screen: bring it back.
+            Intent intent = new Intent(this, UnlockActivity.class);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            startActivity(intent);
+        }
     }
 
     private void showBiometricPrompt() {
@@ -38,6 +58,7 @@ public class UnlockActivity extends AppCompatActivity {
             @Override
             public void onAuthenticationSucceeded(@NonNull BiometricPrompt.AuthenticationResult result) {
                 super.onAuthenticationSucceeded(result);
+                authenticated = true;
                 Toast.makeText(getApplicationContext(),
                         "Authenticated successfully!", Toast.LENGTH_SHORT).show();
                 finish();

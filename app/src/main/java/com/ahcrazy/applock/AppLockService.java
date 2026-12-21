@@ -1,26 +1,28 @@
 package com.ahcrazy.applock;
 
-import android.app.Service;
-import android.app.usage.UsageStats;
-import android.app.usage.UsageStatsManager;
-import android.content.Context;
-import android.content.Intent;
-import android.os.IBinder;
-import android.os.Handler;
-import android.os.Looper;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.app.usage.UsageEvents;
+import android.app.usage.UsageStatsManager;
+import android.content.Context;
+import android.content.Intent;
 import android.os.Build;
-import androidx.core.app.NotificationCompat;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
 
 import androidx.annotation.Nullable;
-
-import java.util.List;
-import java.util.SortedMap;
-import java.util.TreeMap;
+import androidx.core.app.NotificationCompat;
 
 public class AppLockService extends Service {
+
+    private static final String CHANNEL_ID = "applock_service_channel";
+    private static final int NOTIFICATION_ID = 1001;
+    // How far back we look for the last "app came to the foreground" event.
+    private static final long EVENT_WINDOW_MS = 10 * 60 * 1000L;
 
     private boolean isRunning = false;
     private Handler handler;
@@ -30,6 +32,7 @@ public class AppLockService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        createNotificationChannel();
         handler = new Handler(Looper.getMainLooper());
         isRunning = true;
 
@@ -64,30 +67,74 @@ public class AppLockService extends Service {
         if (usageStatsManager == null) {
             return null;
         }
-        long time = System.currentTimeMillis();
-        List<UsageStats> appList = null;
+        // queryUsageStats(INTERVAL_DAILY, now - 10s, now) only returns aggregated buckets and is
+        // usually empty for such a short window, which is why no app was ever detected as
+        // foreground. queryEvents() returns the real activity-resume events instead.
+        long now = System.currentTimeMillis();
+        UsageEvents events;
         try {
-            appList = usageStatsManager.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, time - 1000 * 10, time);
+            events = usageStatsManager.queryEvents(now - EVENT_WINDOW_MS, now);
         } catch (Exception e) {
             e.printStackTrace();
+            return null;
         }
-        if (appList != null && !appList.isEmpty()) {
-            SortedMap<Long, UsageStats> mySortedMap = new TreeMap<>();
-            for (UsageStats usageStats : appList) {
-                if (usageStats != null) {
-                    mySortedMap.put(usageStats.getLastTimeUsed(), usageStats);
-                }
-            }
-            if (!mySortedMap.isEmpty()) {
-                return mySortedMap.get(mySortedMap.lastKey()).getPackageName();
+        if (events == null) {
+            return null;
+        }
+        UsageEvents.Event event = new UsageEvents.Event();
+        String foregroundPackage = null;
+        long lastTimestamp = 0L;
+        while (events.hasNextEvent()) {
+            events.getNextEvent(event);
+            // ACTIVITY_RESUMED (API 29+) has the same value as MOVE_TO_FOREGROUND, so this single
+            // check covers both old and new Android versions.
+            if (event.getEventType() == UsageEvents.Event.MOVE_TO_FOREGROUND
+                    && event.getTimeStamp() >= lastTimestamp) {
+                lastTimestamp = event.getTimeStamp();
+                foregroundPackage = event.getPackageName();
             }
         }
-        return null;
+        return foregroundPackage;
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        // Must call startForeground() right after startForegroundService(), otherwise Android 8+
+        // kills the app with ForegroundServiceDidNotStartInTimeException. Running as a foreground
+        // service also stops the system from killing the monitor loop in the background.
+        startForeground(NOTIFICATION_ID, buildNotification());
         return START_STICKY;
+    }
+
+    private void createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel channel = new NotificationChannel(
+                    CHANNEL_ID, "AppLock protection", NotificationManager.IMPORTANCE_LOW);
+            channel.setDescription("Keeps AppLock running so locked apps stay protected");
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            if (manager != null) {
+                manager.createNotificationChannel(channel);
+            }
+        }
+    }
+
+    private Notification buildNotification() {
+        Intent openApp = new Intent(this, MainActivity.class);
+        openApp.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        int pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            pendingFlags |= PendingIntent.FLAG_IMMUTABLE;
+        }
+        PendingIntent contentIntent = PendingIntent.getActivity(this, 0, openApp, pendingFlags);
+
+        return new NotificationCompat.Builder(this, CHANNEL_ID)
+                .setContentTitle("AppLock is protecting your apps")
+                .setContentText("Locked apps will ask for your fingerprint")
+                .setSmallIcon(android.R.drawable.ic_lock_lock)
+                .setContentIntent(contentIntent)
+                .setOngoing(true)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .build();
     }
 
     @Override
