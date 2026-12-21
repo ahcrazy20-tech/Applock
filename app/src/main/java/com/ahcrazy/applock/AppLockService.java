@@ -46,7 +46,7 @@ public class AppLockService extends Service {
         screenOffReceiver = new android.content.BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
-                if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
+                if (intent != null && Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
                     unlockedPackage = null;
                     lastPackage = "";
                     lastKnownForeground = null;
@@ -55,7 +55,7 @@ public class AppLockService extends Service {
         };
         android.content.IntentFilter filter = new android.content.IntentFilter(Intent.ACTION_SCREEN_OFF);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(screenOffReceiver, filter, Context.RECEIVER_EXPORTED);
+            registerReceiver(screenOffReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
         } else {
             registerReceiver(screenOffReceiver, filter);
         }
