@@ -47,6 +47,13 @@ public class UnlockActivity extends AppCompatActivity {
         if (CooldownManager.isUnderCooldown(now, cooldownUntil)) {
             long remainingSec = CooldownManager.getRemainingSeconds(now, cooldownUntil);
             Toast.makeText(this, "Too many failed attempts. Try again in " + remainingSec + "s", Toast.LENGTH_LONG).show();
+            Intent homeIntent = new Intent(Intent.ACTION_MAIN);
+            homeIntent.addCategory(Intent.CATEGORY_HOME);
+            homeIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try {
+                startActivity(homeIntent);
+            } catch (Exception ignored) {
+            }
             finish();
             return;
         }
