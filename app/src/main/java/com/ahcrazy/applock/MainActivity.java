@@ -59,6 +59,17 @@ public class MainActivity extends AppCompatActivity {
                 openOverlaySettings();
                 return;
             }
+
+            // Optional Device Admin prompt for anti-uninstall
+            android.app.admin.DevicePolicyManager dpm = (android.app.admin.DevicePolicyManager) getSystemService(Context.DEVICE_POLICY_SERVICE);
+            android.content.ComponentName adminComponent = new android.content.ComponentName(this, AppLockAdminReceiver.class);
+            if (dpm != null && !dpm.isAdminActive(adminComponent)) {
+                Intent adminIntent = new Intent(android.app.admin.DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN);
+                adminIntent.putExtra(android.app.admin.DevicePolicyManager.EXTRA_DEVICE_ADMIN, adminComponent);
+                adminIntent.putExtra(android.app.admin.DevicePolicyManager.EXTRA_ADD_EXPLANATION, "تفعيل صلاحية مدير الجهاز يحمي التطبيق من الحذف غير المصرح به.");
+                startActivity(adminIntent);
+            }
+
             AppLockSettings.setProtectionEnabled(this, true);
             Intent serviceIntent = new Intent(this, AppLockService.class);
             try {
