@@ -38,6 +38,7 @@ public class SettingsActivity extends AppCompatActivity {
         btnRemovePin = findViewById(R.id.btnRemovePin);
         biometricCheck = findViewById(R.id.biometricCheck);
         protectionCheck = findViewById(R.id.protectionCheck);
+        deviceAdminCheck = findViewById(R.id.deviceAdminCheck);
         statusText = findViewById(R.id.settingsStatus);
 
         unlocked = !AppLockSettings.hasPin(this);
@@ -45,6 +46,7 @@ public class SettingsActivity extends AppCompatActivity {
         loading = true;
         biometricCheck.setChecked(AppLockSettings.isBiometricEnabled(this));
         protectionCheck.setChecked(AppLockSettings.isProtectionEnabled(this));
+        deviceAdminCheck.setChecked(AppLockSettings.isDeviceAdminEnabled(this));
         loading = false;
 
         btnVerify.setOnClickListener(v -> onVerifyClicked());
@@ -73,6 +75,22 @@ public class SettingsActivity extends AppCompatActivity {
             if (!checked) {
                 stopService(new Intent(this, AppLockService.class));
                 Toast.makeText(this, R.string.settings_protection_off, Toast.LENGTH_SHORT).show();
+            }
+        });
+
+        deviceAdminCheck.setOnCheckedChangeListener((button, checked) -> {
+            if (loading || suppressListener) {
+                return;
+            }
+            if (!unlocked) {
+                revert(button, checked);
+                return;
+            }
+            if (checked) {
+                startActivity(new Intent(this, AppLockAdminActivity.class));
+            } else {
+                AppLockSettings.setDeviceAdminEnabled(this, false);
+                stopService(new Intent(this, AppLockService.class));
             }
         });
 
@@ -124,6 +142,7 @@ public class SettingsActivity extends AppCompatActivity {
         boolean hasPin = AppLockSettings.hasPin(this);
         biometricCheck.setEnabled(unlocked);
         protectionCheck.setEnabled(unlocked);
+        deviceAdminCheck.setEnabled(unlocked);
         btnRemovePin.setEnabled(unlocked && hasPin);
         btnVerify.setText(unlocked ? R.string.settings_save_pin : R.string.settings_verify_pin);
         if (!unlocked) {
