@@ -21,6 +21,7 @@ public class SettingsActivity extends AppCompatActivity {
     private Button btnRemovePin;
     private CheckBox biometricCheck;
     private CheckBox protectionCheck;
+    private CheckBox deviceAdminCheck;
     private TextView statusText;
 
     private boolean unlocked = false;
