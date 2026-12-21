@@ -16,7 +16,7 @@
         android:layout_marginBottom="24dp"/>
 
     <Button
-        id="@+id/btnPermissions"
+        android:id="@+id/btnPermissions"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="@string/enable_permissions"
