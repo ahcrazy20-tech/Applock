@@ -37,7 +37,13 @@ public class UnlockActivity extends AppCompatActivity {
         Button btnUnlock = findViewById(R.id.btnUnlock);
         btnUnlock.setOnClickListener(v -> showBiometricPrompt());
 
-        showBiometricPrompt();
+        if (AppLockSettings.isBiometricEnabled(this)) {
+            showBiometricPrompt();
+        } else {
+            // Fingerprint unlock switched off in the settings screen: go straight to the device
+            // PIN / pattern / password.
+            showDeviceCredentialFallback();
+        }
     }
 
     @Override

@@ -27,6 +27,7 @@ public class MainActivity extends AppCompatActivity {
         Button btnPermissions = findViewById(R.id.btnPermissions);
         Button btnSelectApps = findViewById(R.id.btnSelectApps);
         Button btnToggleService = findViewById(R.id.btnToggleService);
+        Button btnSettings = findViewById(R.id.btnSettings);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                 && ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS)
@@ -38,12 +39,14 @@ public class MainActivity extends AppCompatActivity {
 
         btnPermissions.setOnClickListener(v -> requestMissingPermissions());
 
-        btnSelectApps.setOnClickListener(v -> {
+        btnSelectApps.setOnClickListener(v -> PinGate.require(this, () -> {
             Intent intent = new Intent(this, AppSelectionActivity.class);
             startActivity(intent);
-        });
+        }));
 
-        btnToggleService.setOnClickListener(v -> {
+        btnSettings.setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
+
+        btnToggleService.setOnClickListener(v -> PinGate.require(this, () -> {
             if (!hasUsageStatsPermission()) {
                 Toast.makeText(this, "Please grant Usage Stats permission first", Toast.LENGTH_SHORT).show();
                 openUsageAccessSettings();
@@ -56,6 +59,7 @@ public class MainActivity extends AppCompatActivity {
                 openOverlaySettings();
                 return;
             }
+            AppLockSettings.setProtectionEnabled(this, true);
             Intent serviceIntent = new Intent(this, AppLockService.class);
             try {
                 // The service calls startForeground() in onStartCommand(), so on Android 8+ it must
@@ -66,7 +70,7 @@ public class MainActivity extends AppCompatActivity {
                 e.printStackTrace();
                 Toast.makeText(this, "Failed to start service: " + e.getMessage(), Toast.LENGTH_LONG).show();
             }
-        });
+        }));
     }
 
     @Override

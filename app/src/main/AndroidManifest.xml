@@ -32,6 +32,10 @@
             android:name=".AppSelectionActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="false" />
+
         <!-- Own task (taskAffinity="") so that finishing the lock screen reveals the locked app
              underneath instead of AppLock's own MainActivity. -->
         <activity

@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/settings_title"
+            android:textSize="22sp"
+            android:layout_marginBottom="16dp" />
+
+        <TextView
+            android:id="@+id/settingsStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/settings_locked_hint"
+            android:layout_marginBottom="16dp" />
+
+        <EditText
+            android:id="@+id/pinInput"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/settings_pin_hint"
+            android:inputType="numberPassword"
+            android:maxLength="12"
+            android:layout_marginBottom="8dp" />
+
+        <Button
+            android:id="@+id/btnVerifyPin"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/settings_verify_pin"
+            android:layout_marginBottom="8dp" />
+
+        <Button
+            android:id="@+id/btnRemovePin"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/settings_remove_pin"
+            android:layout_marginBottom="24dp" />
+
+        <CheckBox
+            android:id="@+id/biometricCheck"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/settings_biometric"
+            android:layout_marginBottom="8dp" />
+
+        <CheckBox
+            android:id="@+id/protectionCheck"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/settings_protection" />
+
+    </LinearLayout>
+</ScrollView>

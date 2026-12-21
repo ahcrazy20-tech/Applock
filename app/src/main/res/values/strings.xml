@@ -4,4 +4,23 @@
     <string name="unlock_subtitle">Confirm your biometric to open this app</string>
     <string name="enable_permissions">Grant Permissions</string>
     <string name="permissions_desc">AppLock requires Usage Stats and Overlay permissions to protect your apps.</string>
+    <string name="settings_button">Settings</string>
+    <string name="settings_title">AppLock Settings</string>
+    <string name="settings_pin_hint">4-12 digit PIN</string>
+    <string name="settings_enter_pin">Enter your AppLock PIN</string>
+    <string name="settings_verify_pin">Verify PIN</string>
+    <string name="settings_save_pin">Save PIN</string>
+    <string name="settings_remove_pin">Remove PIN</string>
+    <string name="settings_pin_wrong">Wrong PIN</string>
+    <string name="settings_pin_ok">PIN verified</string>
+    <string name="settings_pin_saved">PIN saved</string>
+    <string name="settings_pin_removed">PIN removed</string>
+    <string name="settings_pin_invalid">The PIN must be 4 to 12 digits</string>
+    <string name="settings_verify_first">Enter your PIN first</string>
+    <string name="settings_locked_hint">Enter your PIN to change these settings.</string>
+    <string name="settings_unlocked_hint">Settings unlocked. Type a new PIN to change it.</string>
+    <string name="settings_no_pin_hint">No PIN set yet. Type 4-12 digits and save to protect these settings.</string>
+    <string name="settings_biometric">Allow fingerprint unlock</string>
+    <string name="settings_protection">Protection enabled</string>
+    <string name="settings_protection_off">Protection turned off</string>
 </resources>
