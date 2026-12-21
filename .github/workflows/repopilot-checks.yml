@@ -13,7 +13,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      # Same Gradle version as android_build.yml: Gradle 9 rejects this project's Android Gradle
+      # Plugin ("DependencyHandler.module" removed), so the checks must not use the latest Gradle.
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.2.1'
       - name: Unit tests and Android lint
         run: |
           if [ -s gradle/wrapper/gradle-wrapper.jar ]; then
