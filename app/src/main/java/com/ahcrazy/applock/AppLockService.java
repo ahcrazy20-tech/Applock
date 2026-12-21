@@ -80,7 +80,7 @@ public class AppLockService extends Service {
                         }
                         lastPackage = currentApp;
                     }
-                    java.util.Set<String> lockedApps = AppPrefs.getLockedApps(AppLockService.this);
+                    Set<String> lockedApps = AppPrefs.getLockedApps(AppLockService.this);
                     if (lockedApps.contains(currentApp) && !currentApp.equals(unlockedPackage)) {
                         Intent unlockIntent = new Intent(AppLockService.this, UnlockActivity.class);
                         unlockIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
