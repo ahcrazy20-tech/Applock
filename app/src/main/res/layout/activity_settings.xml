@@ -59,5 +59,12 @@
             android:layout_height="wrap_content"
             android:text="@string/settings_protection" />
 
+                <CheckBox
+            android:id="@+id/deviceAdminCheck"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Enable Device Administrator"
+            android:enabled="false" />
+
     </LinearLayout>
 </ScrollView>
