@@ -22,16 +22,45 @@ public final class AppLockPolicy {
      * @param ownPackage        AppLock's own package name, which must never lock itself
      */
     public static boolean shouldLock(Set<String> lockedApps, String foregroundPackage, String ownPackage) {
+        return shouldLock(lockedApps, foregroundPackage, ownPackage, null);
+    }
+
+    /**
+     * Same as {@link #shouldLock(Set, String, String)} but also honours the package the user has
+     * already authenticated for.
+     *
+     * @param unlockedPackage package the user just unlocked; it stays unlocked until the foreground
+     *                        moves to a different app (see {@link #shouldClearUnlock})
+     */
+    public static boolean shouldLock(Set<String> lockedApps, String foregroundPackage, String ownPackage,
+                                     String unlockedPackage) {
         if (foregroundPackage == null || foregroundPackage.isEmpty()) {
             return false;
         }
         if (foregroundPackage.equals(ownPackage)) {
             return false;
         }
+        if (foregroundPackage.equals(unlockedPackage)) {
+            return false;
+        }
         if (lockedApps == null || lockedApps.isEmpty()) {
             return false;
         }
         return lockedApps.contains(foregroundPackage);
+    }
+
+    /**
+     * True when the "already unlocked" package must be forgotten because the user moved on to a
+     * different app. The lock screen itself (our own package) does not count as moving on.
+     */
+    public static boolean shouldClearUnlock(String foregroundPackage, String ownPackage, String unlockedPackage) {
+        if (unlockedPackage == null || foregroundPackage == null || foregroundPackage.isEmpty()) {
+            return false;
+        }
+        if (foregroundPackage.equals(ownPackage)) {
+            return false;
+        }
+        return !foregroundPackage.equals(unlockedPackage);
     }
 
     /**

@@ -49,9 +49,13 @@ public class AppLockService extends Service {
                 String currentApp = getForegroundApp();
                 android.content.SharedPreferences prefs = getSharedPreferences(AppSelectionActivity.PREF_NAME, Context.MODE_PRIVATE);
                 java.util.Set<String> lockedApps = prefs.getStringSet(AppSelectionActivity.KEY_LOCKED_APPS, new java.util.HashSet<>());
-                if (AppLockPolicy.shouldLock(lockedApps, currentApp, getPackageName())) {
+                if (AppLockPolicy.shouldClearUnlock(currentApp, getPackageName(), unlockedPackage)) {
+                    unlockedPackage = null;
+                }
+                if (AppLockPolicy.shouldLock(lockedApps, currentApp, getPackageName(), unlockedPackage)) {
                     if (AppLockPolicy.isNewForeground(currentApp, lastPackage)) {
                         lastPackage = currentApp;
+                        unlockedPackage = currentApp;
                         Intent unlockIntent = new Intent(AppLockService.this, UnlockActivity.class);
                         unlockIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
                         unlockIntent.putExtra("locked_package", currentApp);
@@ -69,6 +73,13 @@ public class AppLockService extends Service {
         };
         handler.post(monitorRunnable);
     }
+
+    /**
+     * Package the user already authenticated for. It stays unlocked until the foreground moves to a
+     * different app, otherwise the monitor would re-lock the app right after UnlockActivity opened
+     * it (the "unlock -> lock screen again" loop).
+     */
+    private String unlockedPackage = null;
 
     private String getForegroundApp() {
         UsageStatsManager usageStatsManager = (UsageStatsManager) getSystemService(Context.USAGE_STATS_SERVICE);
