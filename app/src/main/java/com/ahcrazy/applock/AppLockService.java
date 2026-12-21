@@ -39,9 +39,9 @@ public class AppLockService extends Service {
                 .setSmallIcon(R.mipmap.ic_launcher)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .build();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        if (Build.VERSION.SDK_INT >= 34) {
             try {
-                startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+                startForeground(1, notification, 0x00000400); // ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
             } catch (Exception e) {
                 e.printStackTrace();
                 startForeground(1, notification);
