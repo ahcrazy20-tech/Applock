@@ -8,6 +8,11 @@ import android.content.Intent;
 import android.os.IBinder;
 import android.os.Handler;
 import android.os.Looper;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.os.Build;
+import androidx.core.app.NotificationCompat;
 
 import androidx.annotation.Nullable;
 
@@ -22,9 +27,20 @@ public class AppLockService extends Service {
     private Runnable monitorRunnable;
     private String lastPackage = "";
 
+    private static final String CHANNEL_ID = "AppLockServiceChannel";
+
     @Override
     public void onCreate() {
         super.onCreate();
+        createNotificationChannel();
+        Notification notification = new NotificationCompat.Builder(this, CHANNEL_ID)
+                .setContentTitle("AppLock is Running")
+                .setContentText("Protecting your locked apps")
+                .setSmallIcon(R.mipmap.ic_launcher)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .build();
+        startForeground(1, notification);
+
         handler = new Handler(Looper.getMainLooper());
         isRunning = true;
 
@@ -52,6 +68,20 @@ public class AppLockService extends Service {
             }
         };
         handler.post(monitorRunnable);
+    }
+
+    private void createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel serviceChannel = new NotificationChannel(
+                    CHANNEL_ID,
+                    "AppLock Service Channel",
+                    NotificationManager.IMPORTANCE_LOW
+            );
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            if (manager != null) {
+                manager.createNotificationChannel(serviceChannel);
+            }
+        }
     }
 
     private String getForegroundApp() {
