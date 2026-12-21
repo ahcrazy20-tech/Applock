@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="إعدادات الحماية"
+            android:textSize="20sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="12dp" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/switchSelfLock"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="قفل برنامج AppLock نفسه"
+            android:paddingVertical="8dp" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/switchDeviceCredential"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="السماح بالفتح برقم الهاتف / النمط كبديل للبصمة"
+            android:paddingVertical="8dp" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/switchRelockOnSwitch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="إعادة القفل فور الخروج من التطبيق أو قفل الشاشة"
+            android:paddingVertical="8dp" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/switchPreventUninstall"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="منع حذف التطبيق (Device Admin)"
+            android:paddingVertical="8dp" />
+
+        <TextView
+            android:id="@+id/tvPinStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="رمز PIN الخاص: غير مفعّل"
+            android:textSize="13sp"
+            android:textColor="?android:attr/textColorSecondary"
+            android:layout_marginTop="12dp"
+            android:layout_marginBottom="6dp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginBottom="20dp">
+
+            <Button
+                android:id="@+id/btnSetPin"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="تعيين PIN"
+                android:layout_marginEnd="8dp" />
+
+            <Button
+                android:id="@+id/btnRemovePin"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="حذف PIN" />
+        </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="?android:attr/listDivider"
+            android:layout_marginBottom="16dp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="الصلاحيات وحماية الخلفية"
+            android:textSize="20sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="12dp" />
+
+        <Button
+            android:id="@+id/btnUsagePermission"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="صلاحية الوصول للاستخدام"
+            android:layout_marginBottom="8dp" />
+
+        <Button
+            android:id="@+id/btnOverlayPermission"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="صلاحية الظهور فوق التطبيقات"
+            android:layout_marginBottom="8dp" />
+
+        <Button
+            android:id="@+id/btnBatteryPermission"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="استثناء من تحسين البطارية (مهم لسامسونج)"
+            android:layout_marginBottom="8dp" />
+
+        <Button
+            android:id="@+id/btnNotificationPermission"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="صلاحية الإشعارات"
+            android:layout_marginBottom="20dp" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="?android:attr/listDivider"
+            android:layout_marginBottom="16dp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="التحديثات داخل التطبيق"
+            android:textSize="20sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="8dp" />
+
+        <TextView
+            android:id="@+id/tvCurrentVersion"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="الإصدار الحالي: 1.0"
+            android:textSize="14sp"
+            android:textColor="?android:attr/textColorSecondary"
+            android:layout_marginBottom="8dp" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/switchAutoUpdate"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="فحص التحديثات تلقائياً عند فتح التطبيق"
+            android:paddingVertical="8dp" />
+
+        <Button
+            android:id="@+id/btnCheckUpdatesNow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="التحقق من وجود تحديث الآن"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="8dp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="التحديث يتم فوق النسخة الحالية بدون حذف التطبيق أو قائمة التطبيقات المقفولة طالما التوقيع (Keystore) واحد."
+            android:textSize="12sp"
+            android:textColor="?android:attr/textColorSecondary" />
+
+    </LinearLayout>
+</ScrollView>
