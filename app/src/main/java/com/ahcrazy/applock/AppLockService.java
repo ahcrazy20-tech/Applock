@@ -27,27 +27,9 @@ public class AppLockService extends Service {
     private Runnable monitorRunnable;
     private String lastPackage = "";
 
-    private static final String CHANNEL_ID = "AppLockServiceChannel";
-
     @Override
     public void onCreate() {
         super.onCreate();
-        createNotificationChannel();
-        Notification notification = new NotificationCompat.Builder(this, CHANNEL_ID)
-                .setContentTitle("AppLock is Running")
-                .setContentText("Protecting your locked apps")
-                .setSmallIcon(R.mipmap.ic_launcher)
-                .setPriority(NotificationCompat.PRIORITY_LOW)
-                .build();
-        // On Android 14+ (API 34+), avoid calling startForeground to completely prevent RemoteServiceException / FGS start crash on One UI / Samsung S26
-        if (Build.VERSION.SDK_INT < 34) {
-            try {
-                startForeground(1, notification);
-            } catch (Throwable t) {
-                t.printStackTrace();
-            }
-        }
-
         handler = new Handler(Looper.getMainLooper());
         isRunning = true;
 
@@ -75,20 +57,6 @@ public class AppLockService extends Service {
             }
         };
         handler.post(monitorRunnable);
-    }
-
-    private void createNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationChannel serviceChannel = new NotificationChannel(
-                    CHANNEL_ID,
-                    "AppLock Service Channel",
-                    NotificationManager.IMPORTANCE_LOW
-            );
-            NotificationManager manager = getSystemService(NotificationManager.class);
-            if (manager != null) {
-                manager.createNotificationChannel(serviceChannel);
-            }
-        }
     }
 
     private String getForegroundApp() {
