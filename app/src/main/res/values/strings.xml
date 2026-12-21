@@ -4,4 +4,6 @@
     <string name="unlock_subtitle">Confirm your biometric to open this app</string>
     <string name="enable_permissions">Grant Permissions</string>
     <string name="permissions_desc">AppLock requires Usage Stats and Overlay permissions to protect your apps.</string>
+    <string name="device_admin_desc">Protects AppLock from being uninstalled without disabling protection first.</string>
+    <string name="notification_channel_name">AppLock Protection Service</string>
 </resources>
