@@ -3,8 +3,9 @@ package com.ahcrazy.applock;
 import android.app.AppOpsManager;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.widget.Button;
@@ -12,6 +13,8 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 
 public class MainActivity extends AppCompatActivity {
 
@@ -25,10 +28,15 @@ public class MainActivity extends AppCompatActivity {
         Button btnSelectApps = findViewById(R.id.btnSelectApps);
         Button btnToggleService = findViewById(R.id.btnToggleService);
 
-        btnPermissions.setOnClickListener(v -> {
-            Intent intent = new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS);
-            startActivity(intent);
-        });
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            // Android 13+ hides the foreground-service notification without this permission.
+            ActivityCompat.requestPermissions(this,
+                    new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 100);
+        }
+
+        btnPermissions.setOnClickListener(v -> requestMissingPermissions());
 
         btnSelectApps.setOnClickListener(v -> {
             Intent intent = new Intent(this, AppSelectionActivity.class);
@@ -38,14 +46,21 @@ public class MainActivity extends AppCompatActivity {
         btnToggleService.setOnClickListener(v -> {
             if (!hasUsageStatsPermission()) {
                 Toast.makeText(this, "Please grant Usage Stats permission first", Toast.LENGTH_SHORT).show();
+                openUsageAccessSettings();
+                return;
+            }
+            if (!canDrawOverlays()) {
+                // Android 10+ refuses to start an activity from the background unless the app holds
+                // SYSTEM_ALERT_WINDOW, so the lock screen would never appear without this.
+                Toast.makeText(this, "Please allow 'Display over other apps' so the lock screen can appear", Toast.LENGTH_LONG).show();
+                openOverlaySettings();
                 return;
             }
             Intent serviceIntent = new Intent(this, AppLockService.class);
-            // Plain background service: do NOT use startForegroundService() here, because the
-            // service never calls startForeground(). On Android 8+ that combination makes the
-            // system kill the app with ForegroundServiceDidNotStartInTimeException.
             try {
-                startService(serviceIntent);
+                // The service calls startForeground() in onStartCommand(), so on Android 8+ it must
+                // be started with startForegroundService().
+                ContextCompat.startForegroundService(this, serviceIntent);
                 Toast.makeText(this, "AppLock Service Started", Toast.LENGTH_SHORT).show();
             } catch (Exception e) {
                 e.printStackTrace();
@@ -58,15 +73,53 @@ public class MainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         TextView statusText = findViewById(R.id.statusText);
-        if (hasUsageStatsPermission()) {
-            statusText.setText("Permissions Granted. AppLock is ready.");
-        } else {
+        if (!hasUsageStatsPermission()) {
             statusText.setText("Usage Stats permission is required to lock apps.");
+        } else if (!canDrawOverlays()) {
+            statusText.setText("Allow 'Display over other apps' so the lock screen can appear.");
+        } else {
+            statusText.setText("Permissions Granted. AppLock is ready.");
         }
+    }
+
+    private void requestMissingPermissions() {
+        if (!hasUsageStatsPermission()) {
+            openUsageAccessSettings();
+            return;
+        }
+        if (!canDrawOverlays()) {
+            openOverlaySettings();
+            return;
+        }
+        Toast.makeText(this, "All permissions granted", Toast.LENGTH_SHORT).show();
+    }
+
+    private void openUsageAccessSettings() {
+        try {
+            startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
+        } catch (Exception e) {
+            startActivity(new Intent(Settings.ACTION_SETTINGS));
+        }
+    }
+
+    private void openOverlaySettings() {
+        try {
+            startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:" + getPackageName())));
+        } catch (Exception e) {
+            startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION));
+        }
+    }
+
+    private boolean canDrawOverlays() {
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this);
     }
 
     private boolean hasUsageStatsPermission() {
         AppOpsManager appOps = (AppOpsManager) getSystemService(Context.APP_OPS_SERVICE);
+        if (appOps == null) {
+            return false;
+        }
         int mode = appOps.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS,
                 android.os.Process.myUid(), getPackageName());
         return mode == AppOpsManager.MODE_ALLOWED;
