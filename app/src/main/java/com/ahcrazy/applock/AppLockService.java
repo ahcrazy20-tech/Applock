@@ -74,8 +74,7 @@ public class AppLockService extends Service {
                 String currentApp = getForegroundApp();
                 if (currentApp != null && !currentApp.equals(getPackageName())) {
                     if (!currentApp.equals(lastPackage)) {
-                        if (AppPrefs.isRelockOnSwitchEnabled(AppLockService.this)
-                                && unlockedPackage != null
+                        if (unlockedPackage != null
                                 && !unlockedPackage.equals(currentApp)) {
                             unlockedPackage = null;
                         }
