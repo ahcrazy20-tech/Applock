@@ -41,22 +41,15 @@ public class MainActivity extends AppCompatActivity {
                 return;
             }
             Intent serviceIntent = new Intent(this, AppLockService.class);
+            // Plain background service: do NOT use startForegroundService() here, because the
+            // service never calls startForeground(). On Android 8+ that combination makes the
+            // system kill the app with ForegroundServiceDidNotStartInTimeException.
             try {
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                    startForegroundService(serviceIntent);
-                } else {
-                    startService(serviceIntent);
-                }
+                startService(serviceIntent);
                 Toast.makeText(this, "AppLock Service Started", Toast.LENGTH_SHORT).show();
             } catch (Exception e) {
                 e.printStackTrace();
-                try {
-                    startService(serviceIntent);
-                    Toast.makeText(this, "AppLock Service Started (Fallback)", Toast.LENGTH_SHORT).show();
-                } catch (Exception ex) {
-                    ex.printStackTrace();
-                    Toast.makeText(this, "Failed to start service: " + ex.getMessage(), Toast.LENGTH_LONG).show();
-                }
+                Toast.makeText(this, "Failed to start service: " + e.getMessage(), Toast.LENGTH_LONG).show();
             }
         });
     }
