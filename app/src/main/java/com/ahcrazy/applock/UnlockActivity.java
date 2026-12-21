@@ -1,5 +1,7 @@
 package com.ahcrazy.applock;
 
+import android.app.KeyguardManager;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
@@ -15,8 +17,13 @@ import java.util.concurrent.Executor;
 
 public class UnlockActivity extends AppCompatActivity {
 
+    private static final int REQUEST_DEVICE_CREDENTIAL = 42;
+
     private boolean authenticated = false;
     private String lockedPackage = null;
+    // True while the system PIN / pattern / password screen is on top, so onStop() does not
+    // relaunch this activity over it.
+    private boolean deviceCredentialInProgress = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -42,7 +49,7 @@ public class UnlockActivity extends AppCompatActivity {
     @Override
     protected void onStop() {
         super.onStop();
-        if (!authenticated && !isFinishing()) {
+        if (!authenticated && !isFinishing() && !deviceCredentialInProgress) {
             // The user pressed home / recents to slip past the lock screen: bring it back.
             Intent intent = new Intent(this, UnlockActivity.class);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -86,6 +93,57 @@ public class UnlockActivity extends AppCompatActivity {
         }
     }
 
+    /**
+     * Error codes after which the biometric prompt cannot be used any more and the user needs the
+     * device credential (PIN / pattern / password) instead.
+     */
+    private boolean isFallbackError(int errorCode) {
+        return errorCode == BiometricPrompt.ERROR_NO_BIOMETRICS
+                || errorCode == BiometricPrompt.ERROR_HW_NOT_PRESENT
+                || errorCode == BiometricPrompt.ERROR_HW_UNAVAILABLE
+                || errorCode == BiometricPrompt.ERROR_LOCKOUT
+                || errorCode == BiometricPrompt.ERROR_LOCKOUT_PERMANENT
+                || errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON
+                || errorCode == BiometricPrompt.ERROR_UNABLE_TO_PROCESS;
+    }
+
+    /**
+     * Shows the system PIN / pattern / password screen. If the device has no screen lock set up
+     * either, the lock screen is dismissed instead of trapping the user in front of a locked app.
+     */
+    private void showDeviceCredentialFallback() {
+        KeyguardManager keyguardManager = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
+        Intent confirmIntent = keyguardManager == null
+                ? null
+                : keyguardManager.createConfirmDeviceCredentialIntent(
+                        "AppLock Authentication", "Confirm your PIN, pattern or password");
+        if (confirmIntent == null) {
+            Toast.makeText(getApplicationContext(),
+                    "No fingerprint or screen lock set up on this device", Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
+        deviceCredentialInProgress = true;
+        startActivityForResult(confirmIntent, REQUEST_DEVICE_CREDENTIAL);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_DEVICE_CREDENTIAL) {
+            return;
+        }
+        deviceCredentialInProgress = false;
+        if (resultCode == RESULT_OK) {
+            authenticated = true;
+            launchTargetApp();
+            finish();
+        } else {
+            // Wrong PIN or cancelled: ask again instead of leaving the locked app reachable.
+            showBiometricPrompt();
+        }
+    }
+
     private void showBiometricPrompt() {
         Executor executor = ContextCompat.getMainExecutor(this);
         BiometricPrompt biometricPrompt = new BiometricPrompt(UnlockActivity.this,
@@ -93,8 +151,15 @@ public class UnlockActivity extends AppCompatActivity {
             @Override
             public void onAuthenticationError(int errorCode, @NonNull CharSequence errString) {
                 super.onAuthenticationError(errorCode, errString);
-                Toast.makeText(getApplicationContext(),
-                        "Authentication error: " + errString, Toast.LENGTH_SHORT).show();
+                // Biometrics can be unavailable (no sensor, nothing enrolled, temporary lockout) or
+                // the user can tap "Use PIN". In all those cases fall back to the device credential
+                // so the user is never stuck in front of a lock screen they cannot dismiss.
+                if (isFallbackError(errorCode)) {
+                    showDeviceCredentialFallback();
+                } else {
+                    Toast.makeText(getApplicationContext(),
+                            "Authentication error: " + errString, Toast.LENGTH_SHORT).show();
+                }
             }
 
             @Override
