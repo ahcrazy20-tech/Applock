@@ -33,6 +33,13 @@
         android:id="@+id/btnToggleService"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Start AppLock Service"/>
+        android:text="Start AppLock Service"
+        android:layout_marginBottom="16dp"/>
+
+    <Button
+        android:id="@+id/btnSettings"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/settings_button"/>
 
 </LinearLayout>

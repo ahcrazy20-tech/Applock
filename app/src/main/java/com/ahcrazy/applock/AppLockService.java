@@ -46,6 +46,12 @@ public class AppLockService extends Service {
             @Override
             public void run() {
                 if (!isRunning) return;
+                if (!AppLockSettings.isProtectionEnabled(AppLockService.this)) {
+                    // Master switch off in the settings screen: keep the service alive but stop
+                    // showing the lock screen.
+                    handler.postDelayed(this, POLL_INTERVAL_MS);
+                    return;
+                }
                 String currentApp = getForegroundApp();
                 android.content.SharedPreferences prefs = getSharedPreferences(AppSelectionActivity.PREF_NAME, Context.MODE_PRIVATE);
                 java.util.Set<String> lockedApps = prefs.getStringSet(AppSelectionActivity.KEY_LOCKED_APPS, new java.util.HashSet<>());
