@@ -22,10 +22,16 @@ public class MainActivity extends AppCompatActivity {
 
         TextView statusText = findViewById(R.id.statusText);
         Button btnPermissions = findViewById(R.id.btnPermissions);
+        Button btnSelectApps = findViewById(R.id.btnSelectApps);
         Button btnToggleService = findViewById(R.id.btnToggleService);
 
         btnPermissions.setOnClickListener(v -> {
             Intent intent = new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS);
+            startActivity(intent);
+        });
+
+        btnSelectApps.setOnClickListener(v -> {
+            Intent intent = new Intent(this, AppSelectionActivity.class);
             startActivity(intent);
         });
 
