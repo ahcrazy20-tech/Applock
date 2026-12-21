@@ -86,12 +86,22 @@ public class AppLockService extends Service {
 
     private String getForegroundApp() {
         UsageStatsManager usageStatsManager = (UsageStatsManager) getSystemService(Context.USAGE_STATS_SERVICE);
+        if (usageStatsManager == null) {
+            return null;
+        }
         long time = System.currentTimeMillis();
-        List<UsageStats> appList = usageStatsManager.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, time - 1000 * 10, time);
-        if (appList != null && appList.size() > 0) {
+        List<UsageStats> appList = null;
+        try {
+            appList = usageStatsManager.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, time - 1000 * 10, time);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        if (appList != null && !appList.isEmpty()) {
             SortedMap<Long, UsageStats> mySortedMap = new TreeMap<>();
             for (UsageStats usageStats : appList) {
-                mySortedMap.put(usageStats.getLastTimeUsed(), usageStats);
+                if (usageStats != null) {
+                    mySortedMap.put(usageStats.getLastTimeUsed(), usageStats);
+                }
             }
             if (!mySortedMap.isEmpty()) {
                 return mySortedMap.get(mySortedMap.lastKey()).getPackageName();
