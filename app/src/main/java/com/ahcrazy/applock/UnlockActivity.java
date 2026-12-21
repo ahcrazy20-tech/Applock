@@ -1,6 +1,7 @@
 package com.ahcrazy.applock;
 
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.widget.Button;
 import android.widget.Toast;
@@ -49,6 +50,42 @@ public class UnlockActivity extends AppCompatActivity {
         }
     }
 
+    /**
+     * Brings the app the user was trying to open back to the foreground.
+     *
+     * getLaunchIntentForPackage() returns null for packages that have no launcher entry, and in
+     * that case the lock screen used to just finish() and drop the user back on AppLock's own main
+     * screen. We now resolve the package's launcher activity ourselves as a fallback.
+     */
+    private void launchTargetApp() {
+        if (lockedPackage == null || lockedPackage.isEmpty()) {
+            return;
+        }
+        PackageManager pm = getPackageManager();
+        Intent launchIntent = pm.getLaunchIntentForPackage(lockedPackage);
+        if (launchIntent == null) {
+            Intent resolveIntent = new Intent(Intent.ACTION_MAIN);
+            resolveIntent.addCategory(Intent.CATEGORY_LAUNCHER);
+            resolveIntent.setPackage(lockedPackage);
+            java.util.List<android.content.pm.ResolveInfo> activities =
+                    pm.queryIntentActivities(resolveIntent, 0);
+            if (activities != null && !activities.isEmpty()) {
+                launchIntent = new Intent(Intent.ACTION_MAIN);
+                launchIntent.addCategory(Intent.CATEGORY_LAUNCHER);
+                launchIntent.setClassName(lockedPackage, activities.get(0).activityInfo.name);
+            }
+        }
+        if (launchIntent != null) {
+            launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                    | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+            try {
+                startActivity(launchIntent);
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        }
+    }
+
     private void showBiometricPrompt() {
         Executor executor = ContextCompat.getMainExecutor(this);
         BiometricPrompt biometricPrompt = new BiometricPrompt(UnlockActivity.this,
@@ -68,14 +105,7 @@ public class UnlockActivity extends AppCompatActivity {
                         "Authenticated successfully!", Toast.LENGTH_SHORT).show();
 
                 // Bring the locked/target app back to the foreground cleanly instead of returning to AppLock main
-                if (lockedPackage != null && !lockedPackage.isEmpty()) {
-                    PackageManager pm = getPackageManager();
-                    Intent launchIntent = pm.getLaunchIntentForPackage(lockedPackage);
-                    if (launchIntent != null) {
-                        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-                        startActivity(launchIntent);
-                    }
-                }
+                launchTargetApp();
                 finish();
             }
 

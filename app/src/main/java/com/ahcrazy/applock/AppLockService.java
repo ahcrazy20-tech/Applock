@@ -21,13 +21,19 @@ public class AppLockService extends Service {
 
     private static final String CHANNEL_ID = "applock_service_channel";
     private static final int NOTIFICATION_ID = 1001;
-    // How far back we look for the last "app came to the foreground" event.
-    private static final long EVENT_WINDOW_MS = 10 * 60 * 1000L;
+    // How far back we look for the last "app came to the foreground" event on each tick. A short
+    // window keeps queryEvents() cheap; lastKnownForeground covers ticks with no new event.
+    private static final long EVENT_WINDOW_MS = 5 * 1000L;
+    // Poll interval: short enough that the lock screen appears almost immediately after a locked
+    // app is opened, without hammering the usage-stats API.
+    private static final long POLL_INTERVAL_MS = 400L;
 
     private boolean isRunning = false;
     private Handler handler;
     private Runnable monitorRunnable;
     private String lastPackage = "";
+    // Last package seen in the foreground, used when a tick finds no new usage event.
+    private String lastKnownForeground = null;
 
     @Override
     public void onCreate() {
@@ -41,22 +47,24 @@ public class AppLockService extends Service {
             public void run() {
                 if (!isRunning) return;
                 String currentApp = getForegroundApp();
-                if (currentApp != null && !currentApp.equals(getPackageName())) {
-                    android.content.SharedPreferences prefs = getSharedPreferences(AppSelectionActivity.PREF_NAME, Context.MODE_PRIVATE);
-                    java.util.Set<String> lockedApps = prefs.getStringSet(AppSelectionActivity.KEY_LOCKED_APPS, new java.util.HashSet<>());
-                    if (lockedApps.contains(currentApp)) {
-                        if (!currentApp.equals(lastPackage)) {
-                            lastPackage = currentApp;
-                            Intent unlockIntent = new Intent(AppLockService.this, UnlockActivity.class);
-                            unlockIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-                            unlockIntent.putExtra("locked_package", currentApp);
-                            startActivity(unlockIntent);
-                        }
-                    } else {
+                android.content.SharedPreferences prefs = getSharedPreferences(AppSelectionActivity.PREF_NAME, Context.MODE_PRIVATE);
+                java.util.Set<String> lockedApps = prefs.getStringSet(AppSelectionActivity.KEY_LOCKED_APPS, new java.util.HashSet<>());
+                if (AppLockPolicy.shouldLock(lockedApps, currentApp, getPackageName())) {
+                    if (AppLockPolicy.isNewForeground(currentApp, lastPackage)) {
                         lastPackage = currentApp;
+                        Intent unlockIntent = new Intent(AppLockService.this, UnlockActivity.class);
+                        unlockIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                        unlockIntent.putExtra("locked_package", currentApp);
+                        try {
+                            startActivity(unlockIntent);
+                        } catch (Exception e) {
+                            e.printStackTrace();
+                        }
                     }
+                } else {
+                    lastPackage = currentApp;
                 }
-                handler.postDelayed(this, 1000);
+                handler.postDelayed(this, POLL_INTERVAL_MS);
             }
         };
         handler.post(monitorRunnable);
@@ -94,7 +102,12 @@ public class AppLockService extends Service {
                 foregroundPackage = event.getPackageName();
             }
         }
-        return foregroundPackage;
+        if (foregroundPackage != null) {
+            lastKnownForeground = foregroundPackage;
+        }
+        // With a short event window a tick can legitimately contain no event (the user is simply
+        // staying in the same app), so fall back to the last package we saw.
+        return foregroundPackage != null ? foregroundPackage : lastKnownForeground;
     }
 
     @Override
