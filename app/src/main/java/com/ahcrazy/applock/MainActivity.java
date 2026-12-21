@@ -41,12 +41,23 @@ public class MainActivity extends AppCompatActivity {
                 return;
             }
             Intent serviceIntent = new Intent(this, AppLockService.class);
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                startForegroundService(serviceIntent);
-            } else {
-                startService(serviceIntent);
+            try {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                    startForegroundService(serviceIntent);
+                } else {
+                    startService(serviceIntent);
+                }
+                Toast.makeText(this, "AppLock Service Started", Toast.LENGTH_SHORT).show();
+            } catch (Exception e) {
+                e.printStackTrace();
+                try {
+                    startService(serviceIntent);
+                    Toast.makeText(this, "AppLock Service Started (Fallback)", Toast.LENGTH_SHORT).show();
+                } catch (Exception ex) {
+                    ex.printStackTrace();
+                    Toast.makeText(this, "Failed to start service: " + ex.getMessage(), Toast.LENGTH_LONG).show();
+                }
             }
-            Toast.makeText(this, "AppLock Service Started", Toast.LENGTH_SHORT).show();
         });
     }
 
