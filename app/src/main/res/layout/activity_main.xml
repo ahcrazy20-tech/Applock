@@ -16,10 +16,17 @@
         android:layout_marginBottom="24dp"/>
 
     <Button
-        android:id="@+id/btnPermissions"
+        id="@+id/btnPermissions"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="@string/enable_permissions"
+        android:layout_marginBottom="16dp"/>
+
+    <Button
+        android:id="@+id/btnSelectApps"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Select Apps to Lock"
         android:layout_marginBottom="16dp"/>
 
     <Button
