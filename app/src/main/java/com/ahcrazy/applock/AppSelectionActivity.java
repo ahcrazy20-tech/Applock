@@ -25,12 +25,11 @@ import java.util.Set;
 
 public class AppSelectionActivity extends AppCompatActivity {
 
-    public static final String PREF_NAME = "AppLockPrefs";
-    public static final String KEY_LOCKED_APPS = "locked_apps";
+    public static final String PREF_NAME = AppPrefs.PREF_NAME;
+    public static final String KEY_LOCKED_APPS = AppPrefs.KEY_LOCKED_APPS;
 
     private List<AppInfo> appList = new ArrayList<>();
     private AppAdapter adapter;
-    private SharedPreferences prefs;
 
     public static class AppInfo {
         String name;
@@ -44,7 +43,6 @@ public class AppSelectionActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_app_selection);
 
-        prefs = getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
         ListView listView = findViewById(R.id.listViewApps);
 
         loadInstalledApps();
@@ -63,13 +61,12 @@ public class AppSelectionActivity extends AppCompatActivity {
     private void loadInstalledApps() {
         PackageManager pm = getPackageManager();
         List<ApplicationInfo> packages = pm.getInstalledApplications(PackageManager.MATCH_ALL);
-        Set<String> lockedSet = prefs.getStringSet(KEY_LOCKED_APPS, new HashSet<>());
+        Set<String> lockedSet = AppPrefs.getLockedApps(this);
 
         for (ApplicationInfo appInfo : packages) {
-            // Filter out system apps if desired, or keep all non-system / launchable apps
             if (pm.getLaunchIntentForPackage(appInfo.packageName) != null && !appInfo.packageName.equals(getPackageName())) {
                 AppInfo info = new AppInfo();
-                info.name = pm.getApplicationLabel(appInfo.packageName != null ? appInfo : appInfo).toString();
+                info.name = pm.getApplicationLabel(appInfo).toString();
                 info.packageName = appInfo.packageName;
                 try {
                     info.icon = pm.getApplicationIcon(appInfo.packageName);
@@ -92,7 +89,7 @@ public class AppSelectionActivity extends AppCompatActivity {
                 lockedSet.add(info.packageName);
             }
         }
-        prefs.edit().putStringSet(KEY_LOCKED_APPS, lockedSet).apply();
+        AppPrefs.setLockedApps(this, lockedSet);
     }
 
     private static class AppAdapter extends BaseAdapter {
