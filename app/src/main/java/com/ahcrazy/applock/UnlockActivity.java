@@ -15,11 +15,16 @@ import java.util.concurrent.Executor;
 public class UnlockActivity extends AppCompatActivity {
 
     private boolean authenticated = false;
+    private String lockedPackage = null;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_unlock);
+
+        if (getIntent() != null) {
+            lockedPackage = getIntent().getStringExtra("locked_package");
+        }
 
         Button btnUnlock = findViewById(R.id.btnUnlock);
         btnUnlock.setOnClickListener(v -> showBiometricPrompt());
@@ -61,6 +66,16 @@ public class UnlockActivity extends AppCompatActivity {
                 authenticated = true;
                 Toast.makeText(getApplicationContext(),
                         "Authenticated successfully!", Toast.LENGTH_SHORT).show();
+
+                // Bring the locked/target app back to the foreground cleanly instead of returning to AppLock main
+                if (lockedPackage != null && !lockedPackage.isEmpty()) {
+                    PackageManager pm = getPackageManager();
+                    Intent launchIntent = pm.getLaunchIntentForPackage(lockedPackage);
+                    if (launchIntent != null) {
+                        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                        startActivity(launchIntent);
+                    }
+                }
                 finish();
             }
 
@@ -74,8 +89,8 @@ public class UnlockActivity extends AppCompatActivity {
 
         BiometricPrompt.PromptInfo promptInfo = new BiometricPrompt.PromptInfo.Builder()
                 .setTitle("AppLock Authentication")
-                .setSubtitle("Use your fingerprint to unlock")
-                .setNegativeButtonText("Cancel")
+                .setSubtitle("Use your fingerprint or device credential to unlock")
+                .setDeviceCredentialAllowed(true)
                 .build();
 
         biometricPrompt.authenticate(promptInfo);
