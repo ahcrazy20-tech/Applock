@@ -17,6 +17,6 @@
         android:id="@+id/btnUnlock"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Unlock with Fingerprint"/>
+        android:text="Unlock with fingerprint or PIN"/>
 
 </LinearLayout>

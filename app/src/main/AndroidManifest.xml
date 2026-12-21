@@ -12,7 +12,7 @@
         tools:ignore="QueryAllPackagesPermission" xmlns:tools="http://schemas.android.com/tools" />
 
     <application
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -32,10 +32,14 @@
             android:name=".AppSelectionActivity"
             android:exported="false" />
 
+        <!-- Own task (taskAffinity="") so that finishing the lock screen reveals the locked app
+             underneath instead of AppLock's own MainActivity. -->
         <activity
             android:name=".UnlockActivity"
             android:excludeFromRecents="true"
-            android:exported="false" />
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:taskAffinity="" />
 
         <service
             android:name=".AppLockService"
