@@ -73,4 +73,13 @@ public final class AppLockSettings {
     public static void setProtectionEnabled(Context context, boolean enabled) {
         prefs(context).edit().putBoolean(KEY_PROTECTION_ENABLED, enabled).apply();
     }
+
+    /** Device Administrator enabled flag. */
+    public static boolean isDeviceAdminEnabled(Context context) {
+        return prefs(context).getBoolean(KEY_DEVICE_ADMIN_ENABLED, false);
+    }
+
+    public static void setDeviceAdminEnabled(Context context, boolean enabled) {
+        prefs(context).edit().putBoolean(KEY_DEVICE_ADMIN_ENABLED, enabled).apply();
+    }
 }
