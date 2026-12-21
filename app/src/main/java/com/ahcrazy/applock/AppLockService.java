@@ -39,15 +39,13 @@ public class AppLockService extends Service {
                 .setSmallIcon(R.mipmap.ic_launcher)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .build();
-        if (Build.VERSION.SDK_INT >= 34) {
+        // On Android 14+ (API 34+), avoid calling startForeground to completely prevent RemoteServiceException / FGS start crash on One UI / Samsung S26
+        if (Build.VERSION.SDK_INT < 34) {
             try {
-                startForeground(1, notification, 0x00000400); // ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-            } catch (Exception e) {
-                e.printStackTrace();
                 startForeground(1, notification);
+            } catch (Throwable t) {
+                t.printStackTrace();
             }
-        } else {
-            startForeground(1, notification);
         }
 
         handler = new Handler(Looper.getMainLooper());
