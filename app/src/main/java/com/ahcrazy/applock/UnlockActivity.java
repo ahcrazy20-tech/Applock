@@ -28,6 +28,11 @@ public class UnlockActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // Prevent screenshots, screen recording, and recent app thumbnails from exposing the lock screen or data.
+        getWindow().setFlags(
+                android.view.WindowManager.LayoutParams.FLAG_SECURE,
+                android.view.WindowManager.LayoutParams.FLAG_SECURE
+        );
         setContentView(R.layout.activity_unlock);
 
         if (getIntent() != null) {
@@ -35,15 +40,42 @@ public class UnlockActivity extends AppCompatActivity {
         }
 
         Button btnUnlock = findViewById(R.id.btnUnlock);
-        btnUnlock.setOnClickListener(v -> showBiometricPrompt());
+        btnUnlock.setOnClickListener(v -> checkCooldownAndShowBiometric());
+
+        long cooldownUntil = CooldownManager.getCooldownUntil(this);
+        long now = System.currentTimeMillis();
+        if (CooldownManager.isUnderCooldown(now, cooldownUntil)) {
+            long remainingSec = CooldownManager.getRemainingSeconds(now, cooldownUntil);
+            Toast.makeText(this, "Too many failed attempts. Try again in " + remainingSec + "s", Toast.LENGTH_LONG).show();
+            Intent homeIntent = new Intent(Intent.ACTION_MAIN);
+            homeIntent.addCategory(Intent.CATEGORY_HOME);
+            homeIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try {
+                startActivity(homeIntent);
+            } catch (Exception ignored) {
+            }
+            finish();
+            return;
+        }
 
         if (AppLockSettings.isBiometricEnabled(this)) {
-            showBiometricPrompt();
+            checkCooldownAndShowBiometric();
         } else {
             // Fingerprint unlock switched off in the settings screen: go straight to the device
             // PIN / pattern / password.
             showDeviceCredentialFallback();
         }
+    }
+
+    private void checkCooldownAndShowBiometric() {
+        long cooldownUntil = CooldownManager.getCooldownUntil(this);
+        long now = System.currentTimeMillis();
+        if (CooldownManager.isUnderCooldown(now, cooldownUntil)) {
+            long remainingSec = CooldownManager.getRemainingSeconds(now, cooldownUntil);
+            Toast.makeText(this, "Too many failed attempts. Try again in " + remainingSec + "s", Toast.LENGTH_LONG).show();
+            return;
+        }
+        showBiometricPrompt();
     }
 
     @Override
@@ -172,6 +204,7 @@ public class UnlockActivity extends AppCompatActivity {
             public void onAuthenticationSucceeded(@NonNull BiometricPrompt.AuthenticationResult result) {
                 super.onAuthenticationSucceeded(result);
                 authenticated = true;
+                CooldownManager.reset(UnlockActivity.this);
                 Toast.makeText(getApplicationContext(),
                         "Authenticated successfully!", Toast.LENGTH_SHORT).show();
 
@@ -183,8 +216,16 @@ public class UnlockActivity extends AppCompatActivity {
             @Override
             public void onAuthenticationFailed() {
                 super.onAuthenticationFailed();
-                Toast.makeText(getApplicationContext(), "Authentication failed",
-                        Toast.LENGTH_SHORT).show();
+                int failures = CooldownManager.recordFailure(UnlockActivity.this, System.currentTimeMillis());
+                long cooldownUntil = CooldownManager.getCooldownUntil(UnlockActivity.this);
+                if (CooldownManager.isUnderCooldown(System.currentTimeMillis(), cooldownUntil)) {
+                    long remainingSec = CooldownManager.getRemainingSeconds(System.currentTimeMillis(), cooldownUntil);
+                    Toast.makeText(getApplicationContext(), "Too many failed attempts. Cooldown for " + remainingSec + "s", Toast.LENGTH_LONG).show();
+                    finish();
+                } else {
+                    Toast.makeText(getApplicationContext(), "Authentication failed (" + failures + "/" + CooldownManager.MAX_FAILED_ATTEMPTS + ")",
+                            Toast.LENGTH_SHORT).show();
+                }
             }
         });
 

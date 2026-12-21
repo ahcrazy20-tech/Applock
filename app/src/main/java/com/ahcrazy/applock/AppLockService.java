@@ -34,6 +34,7 @@ public class AppLockService extends Service {
     private String lastPackage = "";
     // Last package seen in the foreground, used when a tick finds no new usage event.
     private String lastKnownForeground = null;
+    private android.content.BroadcastReceiver screenOffReceiver;
 
     @Override
     public void onCreate() {
@@ -41,6 +42,23 @@ public class AppLockService extends Service {
         createNotificationChannel();
         handler = new Handler(Looper.getMainLooper());
         isRunning = true;
+
+        screenOffReceiver = new android.content.BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                if (intent != null && Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
+                    unlockedPackage = null;
+                    lastPackage = "";
+                    lastKnownForeground = null;
+                }
+            }
+        };
+        android.content.IntentFilter filter = new android.content.IntentFilter(Intent.ACTION_SCREEN_OFF);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(screenOffReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(screenOffReceiver, filter);
+        }
 
         monitorRunnable = new Runnable() {
             @Override
@@ -173,6 +191,12 @@ public class AppLockService extends Service {
         isRunning = false;
         if (handler != null && monitorRunnable != null) {
             handler.removeCallbacks(monitorRunnable);
+        }
+        if (screenOffReceiver != null) {
+            try {
+                unregisterReceiver(screenOffReceiver);
+            } catch (Exception ignored) {
+            }
         }
     }
 
