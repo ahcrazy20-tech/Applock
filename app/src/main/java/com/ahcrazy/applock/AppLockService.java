@@ -33,9 +33,20 @@ public class AppLockService extends Service {
             public void run() {
                 if (!isRunning) return;
                 String currentApp = getForegroundApp();
-                if (currentApp != null && !currentApp.equals(getPackageName()) && !currentApp.equals(lastPackage)) {
-                    // Here we can trigger lock or check if app is in locked list
-                    lastPackage = currentApp;
+                if (currentApp != null && !currentApp.equals(getPackageName())) {
+                    android.content.SharedPreferences prefs = getSharedPreferences(AppSelectionActivity.PREF_NAME, Context.MODE_PRIVATE);
+                    java.util.Set<String> lockedApps = prefs.getStringSet(AppSelectionActivity.KEY_LOCKED_APPS, new java.util.HashSet<>());
+                    if (lockedApps.contains(currentApp)) {
+                        if (!currentApp.equals(lastPackage)) {
+                            lastPackage = currentApp;
+                            Intent unlockIntent = new Intent(AppLockService.this, UnlockActivity.class);
+                            unlockIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                            unlockIntent.putExtra("locked_package", currentApp);
+                            startActivity(unlockIntent);
+                        }
+                    } else {
+                        lastPackage = currentApp;
+                    }
                 }
                 handler.postDelayed(this, 1000);
             }
