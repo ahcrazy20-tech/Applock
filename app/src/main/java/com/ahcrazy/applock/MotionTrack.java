@@ -10,9 +10,10 @@ final class MotionTrack {
     /** The launcher draws less often than it is asked; an unchanged answer this soon says nothing. */
     private static final long SAME_FRAME_MS = 24L;
     /** After a longer silence the distance no longer tells the current speed. */
-    private static final long STALE_MS = 250L;
-    /** How long a card is trusted to keep moving without a new answer. */
-    private static final float COAST_MS = 60f;
+    private static final long STALE_MS = 400L;
+    /** How long a card is trusted to keep moving without a new answer; longer if answers are slow. */
+    private static final float MIN_COAST_MS = 60f;
+    private static final float MAX_COAST_MS = 180f;
     private static final float NEW_SPEED = 0.7f;
     private static final float CATCH_UP = 0.7f;
     private static final float SETTLED_PX = 0.5f;
@@ -21,6 +22,7 @@ final class MotionTrack {
     private final float[] sampled = new float[4];
     private final float[] speed = new float[4];
     private long sampledAtMs;
+    private float coastMs = MIN_COAST_MS;
 
     MotionTrack(float[] at, long timeMs) {
         System.arraycopy(at, 0, shown, 0, 4);
@@ -40,6 +42,7 @@ final class MotionTrack {
             speed[i] = same ? 0f : speed[i] * (1f - NEW_SPEED) + now * NEW_SPEED;
             sampled[i] = at[i];
         }
+        coastMs = Math.max(MIN_COAST_MS, Math.min(MAX_COAST_MS, passed * 1.5f));
         sampledAtMs = timeMs;
     }
 
@@ -50,7 +53,7 @@ final class MotionTrack {
      */
     boolean advance(long timeMs) {
         float passed = Math.max(0L, timeMs - sampledAtMs);
-        float reach = COAST_MS * (1f - (float) Math.exp(-passed / COAST_MS));
+        float reach = coastMs * (1f - (float) Math.exp(-passed / coastMs));
         boolean moving = false;
         for (int i = 0; i < 4; i++) {
             float left = sampled[i] + speed[i] * reach - shown[i];

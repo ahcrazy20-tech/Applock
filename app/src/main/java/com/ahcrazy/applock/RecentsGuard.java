@@ -239,7 +239,6 @@ final class RecentsGuard {
         lastLookMs = SystemClock.uptimeMillis();
         totalLooks++;
         RecentsScanner.Result result = isWanted() ? scan() : null;
-        Log.i("RecentsCoverTest", "TIME search " + lastLookMs + " took " + (SystemClock.uptimeMillis() - lastLookMs));
         if (result == null) {
             if (following && !missed) {
                 // One failed look can happen in the middle of an animation; do not flicker.

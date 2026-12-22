@@ -66,4 +66,22 @@ public class MotionTrackTest {
         track.advance(40L);
         assertTrue(track.shown[0] > 40f);
     }
+
+    /** A slow phone answers only every 150 ms. */
+    @Test
+    public void bridgesLongGapsOnSlowPhones() {
+        MotionTrack track = new MotionTrack(at(0), 0L);
+        float worst = 0f;
+        for (long now = 10L; now <= 1_500L; now += 10L) {
+            if (now % 150L == 0L) {
+                track.sample(at(now), now);
+            }
+            track.advance(now);
+            if (now > 450L) {
+                worst = Math.max(worst, now - track.shown[0]);
+            }
+        }
+        // Showing only the last answer would be 150 pixels behind.
+        assertTrue("behind by " + worst, worst < 75f);
+    }
 }

@@ -5,12 +5,21 @@ import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.util.Log;
 
 import androidx.annotation.VisibleForTesting;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Keeps the covers on their cards. It has its own thread, so it goes on while {@link RecentsGuard}
@@ -18,6 +27,8 @@ import java.util.List;
  */
 final class CardFollower {
 
+    private static final String TAG = "CardFollower";
+    private static final int ASKERS = 4;
     private static final String SAMSUNG_LAUNCHER = "com.sec.android.app.launcher";
     /** While cards move. The launcher answers once per frame at best, which sets the real pace. */
     private static final long MOVING_MS = 3L;
@@ -32,6 +43,7 @@ final class CardFollower {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final HandlerThread thread = new HandlerThread("AppLockCovers");
     private final Handler worker;
+    private final ExecutorService askers;
     private final Runnable follow = this::follow;
     private volatile boolean stopped;
     private volatile long movedAtMs;
@@ -42,7 +54,7 @@ final class CardFollower {
     private RecentsCover.Box everything;
     private Rect screen = new Rect();
     /** Shape of a card that was completely on screen, or 0. */
-    private float widthPerHeight;
+    private volatile float widthPerHeight;
     private int round;
 
     /** @param onCardGone called on the worker thread when a covered card no longer exists */
@@ -51,6 +63,10 @@ final class CardFollower {
         this.onCardGone = onCardGone;
         thread.start();
         worker = new Handler(thread.getLooper());
+        ThreadPoolExecutor pool = new ThreadPoolExecutor(ASKERS, ASKERS, 5L, TimeUnit.SECONDS,
+                new LinkedBlockingQueue<>());
+        pool.allowCoreThreadTimeOut(true);
+        askers = pool;
     }
 
     /**
@@ -120,6 +136,7 @@ final class CardFollower {
     void stop() {
         stopped = true;
         thread.quitSafely();
+        askers.shutdown();
         main.removeCallbacksAndMessages(null);
         cover.remove();
     }
@@ -147,55 +164,52 @@ final class CardFollower {
     }
 
     /**
-     * Each question can take the launcher one frame, so only those that matter now are asked every
-     * time: covered cards on screen or about to enter it. The rest takes turns.
+     * Each question can take the launcher one frame, so all of them are asked at once and share it.
+     * Covered cards on screen or about to enter it are asked every time, as well as cards on top of
+     * them. The rest takes turns.
      *
      * @return false when a covered card no longer exists; it is forgotten
      */
     private boolean sampleCards() {
         round++;
-        List<RecentsScanner.Card> near = new ArrayList<>();
-        List<RecentsScanner.Card> far = new ArrayList<>();
-        List<RecentsScanner.Card> alive = new ArrayList<>();
+        List<RecentsScanner.Card> asked = new ArrayList<>();
+        List<RecentsScanner.Card> rest = new ArrayList<>();
         for (RecentsScanner.Card card : cards) {
-            if (!card.visible && !isNearScreen(whole(card.bounds))) {
-                far.add(card);
-            } else if (!sample(card)) {
-                continue;
+            (card.visible || isNearScreen(whole(card.bounds)) ? asked : rest).add(card);
+        }
+        for (RecentsScanner.Card other : others) {
+            (isOverACoverSoon(other) ? asked : rest).add(other);
+        }
+        if (!rest.isEmpty()) {
+            asked.add(rest.get(round % rest.size()));
+        }
+        List<Callable<Boolean>> questions = new ArrayList<>();
+        for (RecentsScanner.Card card : asked) {
+            questions.add(() -> sample(card));
+        }
+        List<RecentsScanner.Card> alive = new ArrayList<>(cards);
+        try {
+            List<Future<Boolean>> answers = askers.invokeAll(questions);
+            for (int i = 0; i < answers.size(); i++) {
+                if (!answers.get(i).get()) {
+                    asked.get(i).visible = false;
+                    alive.remove(asked.get(i));
+                }
             }
-            alive.add(card);
+        } catch (InterruptedException | ExecutionException | RejectedExecutionException e) {
+            Log.w(TAG, "The cards could not be asked", e);
         }
         boolean complete = alive.size() == cards.size();
         cards = alive;
-        for (RecentsScanner.Card other : others) {
-            (isOverACover(other, true) ? near : far).add(other);
-        }
-        sampleOne(near, round);
-        if (near.isEmpty() || round % 2 == 0) {
-            sampleOne(far, round / 2);
-        }
         return complete;
     }
 
-    private void sampleOne(List<RecentsScanner.Card> all, int turn) {
-        if (!all.isEmpty()) {
-            RecentsScanner.Card card = all.get(turn % all.size());
-            if (!sample(card)) {
-                card.visible = false;
-            }
-        }
-    }
-
     private boolean sample(RecentsScanner.Card card) {
-        long asked = SystemClock.uptimeMillis();
         if (!card.node.refresh()) {
             return false;
         }
         Rect now = new Rect();
         card.node.getBoundsInScreen(now);
-        android.util.Log.i("RecentsCoverTest", "TIME ask " + asked + " took "
-                + (SystemClock.uptimeMillis() - asked) + " " + card.packageName + " " + now.left + ".." + now.right
-                + " " + card.node.isVisibleToUser());
         card.sampledAtMs = SystemClock.uptimeMillis();
         card.visible = card.node.isVisibleToUser();
         if (!now.equals(card.bounds)) {
@@ -228,9 +242,9 @@ final class CardFollower {
         return boxes;
     }
 
-    private boolean isOverACover(RecentsScanner.Card other, boolean soon) {
+    private boolean isOverACoverSoon(RecentsScanner.Card other) {
         for (RecentsScanner.Card card : cards) {
-            if (card.visible && isOver(other, card, soon)) {
+            if (card.visible && isOver(other, card, true)) {
                 return true;
             }
         }

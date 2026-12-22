@@ -293,7 +293,6 @@ final class RecentsCover {
             fill.setAlpha(alpha);
             canvas.drawRoundRect(area, radius(area, box), radius(area, box), fill);
             drawContent(canvas, box, style, alpha, night);
-            android.util.Log.i("RecentsCoverTest", "TIME draw " + SystemClock.uptimeMillis() + " " + area.left + ".." + area.right);
             canvas.restore();
         }
 

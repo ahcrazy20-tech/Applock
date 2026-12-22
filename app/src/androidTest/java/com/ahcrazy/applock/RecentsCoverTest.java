@@ -181,13 +181,6 @@ public class RecentsCoverTest {
         }
         swipe.join();
         assertCoverIsOnScreen("after-swipe");
-        // The same again without screenshots, which slow the emulator down.
-        shell("input swipe 900 700 250 700 1500");
-        SystemClock.sleep(1500);
-        Log.i(TAG, "TIME quiet swipe");
-        shell("input swipe 250 700 900 700 1500");
-        SystemClock.sleep(1500);
-        Log.i(TAG, "TIME quiet swipe done");
         assertTrue("the locked card is in the middle now", RecentsGuard.shown.stream().anyMatch(box ->
                 LOCKED.equals(box.packageName) && box.bounds.contains(
                         context.getResources().getDisplayMetrics().widthPixels / 2, 1000)));
@@ -282,9 +275,7 @@ public class RecentsCoverTest {
     }
 
     private void picture(String name) {
-        long shot = SystemClock.uptimeMillis();
         Bitmap screen = automation.takeScreenshot();
-        Log.i(TAG, "TIME shot " + name + " " + shot + " took " + (SystemClock.uptimeMillis() - shot));
         Bitmap small = Bitmap.createScaledBitmap(screen.copy(Bitmap.Config.ARGB_8888, false), 360,
                 360 * screen.getHeight() / screen.getWidth(), true);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
