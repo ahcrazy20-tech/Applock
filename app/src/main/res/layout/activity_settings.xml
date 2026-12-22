@@ -16,34 +16,19 @@
             android:textSize="22sp"
             android:layout_marginBottom="16dp" />
 
-        <TextView
-            android:id="@+id/settingsStatus"
+        <Button
+            android:id="@+id/btnChangePin"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/settings_locked_hint"
-            android:layout_marginBottom="16dp" />
-
-        <EditText
-            android:id="@+id/pinInput"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:hint="@string/settings_pin_hint"
-            android:inputType="numberPassword"
-            android:maxLength="12"
+            android:text="@string/settings_change_pin"
             android:layout_marginBottom="8dp" />
 
         <Button
-            android:id="@+id/btnVerifyPin"
+            android:id="@+id/btnNewRecoveryCode"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/settings_verify_pin"
-            android:layout_marginBottom="8dp" />
-
-        <Button
-            android:id="@+id/btnRemovePin"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/settings_remove_pin"
+            android:text="@string/settings_new_recovery_code"
             android:layout_marginBottom="24dp" />
 
         <CheckBox

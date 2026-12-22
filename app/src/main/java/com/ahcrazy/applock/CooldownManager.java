@@ -1,167 +1,114 @@
 package com.ahcrazy.applock;
 
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.SystemClock;
 import android.provider.Settings;
 
 /**
- * Tracks failed authentication attempts across activity recreation and enforces an exponential
- * backoff cooldown backed by a monotonic clock ({@link SystemClock#elapsedRealtime()}) plus boot
- * count tracking, so changing the device wall clock cannot bypass the lockout.
+ * Counts failed authentication attempts and enforces an exponential cooldown.
+ *
+ * <p>The deadline uses {@link SystemClock#elapsedRealtime()}, so changing the wall clock does not
+ * shorten it. That clock restarts at zero on reboot; the cooldown then starts again in full rather
+ * than being forgotten, so restarting the phone is never faster than waiting.
  */
+@SuppressLint("ApplySharedPref") // A failure must be on disk before the next attempt is allowed.
 public final class CooldownManager {
 
     public static final int MAX_FAILED_ATTEMPTS = 5;
-    public static final long COOLDOWN_DURATION_MS = 30_000L; // Base: 30 seconds
 
-    /** Exponential backoff schedule per cooldown cycle: 30s -> 60s -> 5m -> 15m (capped). */
-    public static final long[] BACKOFF_STEPS_MS = {
-            30_000L,
-            60_000L,
-            300_000L,
-            900_000L
-    };
+    /** Cooldown per cycle: 30s, 60s, 5m, then 15m for every later cycle. */
+    static final long[] BACKOFF_STEPS_MS = {30_000L, 60_000L, 300_000L, 900_000L};
 
-    private static final String PREF_NAME = "applock_security_prefs";
     private static final String KEY_FAILED_ATTEMPTS = "failed_attempts";
-    private static final String KEY_COOLDOWN_UNTIL_ELAPSED = "cooldown_until_elapsed";
-    private static final String KEY_COOLDOWN_CYCLE = "cooldown_cycle";
-    private static final String KEY_COOLDOWN_BOOT_COUNT = "cooldown_boot_count";
+    private static final String KEY_UNTIL_ELAPSED = "cooldown_until_elapsed";
+    private static final String KEY_DURATION = "cooldown_duration";
+    private static final String KEY_CYCLE = "cooldown_cycle";
+    private static final String KEY_BOOT_COUNT = "cooldown_boot_count";
 
     private CooldownManager() {
-        // no instances
     }
 
     /** Returns the cooldown duration in milliseconds for a 0-based cycle index. */
     public static long getCooldownDurationMs(int cycleIndex) {
-        if (cycleIndex <= 0) {
-            return BACKOFF_STEPS_MS[0];
-        }
-        int clamped = Math.min(cycleIndex, BACKOFF_STEPS_MS.length - 1);
-        return BACKOFF_STEPS_MS[clamped];
-    }
-
-    /** Pure-JVM cooldown check for two timestamps from the same monotonic clock domain. */
-    public static boolean isUnderCooldown(long currentTimeMs, long cooldownUntilMs) {
-        return cooldownUntilMs > 0L && currentTimeMs < cooldownUntilMs;
+        return BACKOFF_STEPS_MS[Math.max(0, Math.min(cycleIndex, BACKOFF_STEPS_MS.length - 1))];
     }
 
     /**
-     * Pure-JVM cooldown check that also handles device reboots (where {@code elapsedRealtime()}
-     * resets to 0). If the device rebooted while a cooldown was stored, we fail-safe and keep the
-     * remaining logic consistent by treating a clock rollback as expired only if rebooted, while
-     * rejecting any negative/tampered duration on the same boot.
+     * The deadline that applies now, given the stored one. After a reboot, or when the stored
+     * deadline is further away than the cooldown can be, the full duration starts again.
      */
-    public static boolean isUnderCooldown(long currentElapsedMs, long cooldownUntilElapsedMs,
-                                          int currentBootCount, int storedBootCount) {
-        if (cooldownUntilElapsedMs <= 0L) {
-            return false;
-        }
-        if (storedBootCount >= 0 && currentBootCount >= 0 && currentBootCount != storedBootCount) {
-            return false;
-        }
-        return currentElapsedMs < cooldownUntilElapsedMs;
-    }
-
-    public static long getRemainingSeconds(long currentTimeMs, long cooldownUntilMs) {
-        if (cooldownUntilMs <= 0L || currentTimeMs >= cooldownUntilMs) {
+    static long resolveDeadline(long nowMs, long storedUntilMs, long durationMs,
+                                int currentBoot, int storedBoot) {
+        if (storedUntilMs <= 0L) {
             return 0L;
         }
-        return (cooldownUntilMs - currentTimeMs + 999L) / 1000L;
-    }
-
-    public static long getRemainingSeconds(long currentElapsedMs, long cooldownUntilElapsedMs,
-                                           int currentBootCount, int storedBootCount) {
-        if (!isUnderCooldown(currentElapsedMs, cooldownUntilElapsedMs, currentBootCount, storedBootCount)) {
-            return 0L;
+        if (currentBoot != storedBoot || storedUntilMs - nowMs > durationMs) {
+            return nowMs + durationMs;
         }
-        return (cooldownUntilElapsedMs - currentElapsedMs + 999L) / 1000L;
+        return storedUntilMs;
     }
 
-    public static boolean shouldTriggerCooldown(int failedAttempts) {
-        return failedAttempts >= MAX_FAILED_ATTEMPTS;
+    static long remainingSeconds(long nowMs, long untilMs) {
+        return untilMs <= nowMs ? 0L : (untilMs - nowMs + 999L) / 1000L;
     }
 
-    private static int getBootCount(Context context) {
-        try {
-            return Settings.Global.getInt(context.getContentResolver(), Settings.Global.BOOT_COUNT, -1);
-        } catch (Exception ignored) {
-            return -1;
-        }
-    }
-
-    private static SharedPreferences getPrefs(Context context) {
-        return AppLockSettings.securityPrefs(context);
-    }
-
-    public static synchronized boolean isUnderCooldown(Context context) {
-        SharedPreferences prefs = getPrefs(context);
-        long until = prefs.getLong(KEY_COOLDOWN_UNTIL_ELAPSED, 0L);
-        int storedBoot = prefs.getInt(KEY_COOLDOWN_BOOT_COUNT, -1);
-        int currentBoot = getBootCount(context);
-        long now = SystemClock.elapsedRealtime();
-        boolean active = isUnderCooldown(now, until, currentBoot, storedBoot);
-        if (!active && until > 0L && storedBoot != currentBoot) {
-            // Clear stale elapsed timestamp from a previous boot.
-            prefs.edit()
-                    .putLong(KEY_COOLDOWN_UNTIL_ELAPSED, 0L)
-                    .putInt(KEY_COOLDOWN_BOOT_COUNT, currentBoot)
-                    .apply();
-        }
-        return active;
+    public static boolean isUnderCooldown(Context context) {
+        return getRemainingSeconds(context) > 0L;
     }
 
     public static synchronized long getRemainingSeconds(Context context) {
-        SharedPreferences prefs = getPrefs(context);
-        long until = prefs.getLong(KEY_COOLDOWN_UNTIL_ELAPSED, 0L);
-        int storedBoot = prefs.getInt(KEY_COOLDOWN_BOOT_COUNT, -1);
-        int currentBoot = getBootCount(context);
-        return getRemainingSeconds(SystemClock.elapsedRealtime(), until, currentBoot, storedBoot);
+        SharedPreferences prefs = AppLockSettings.securityPrefs(context);
+        long stored = prefs.getLong(KEY_UNTIL_ELAPSED, 0L);
+        if (stored <= 0L) {
+            return 0L;
+        }
+        long now = SystemClock.elapsedRealtime();
+        int boot = getBootCount(context);
+        long until = resolveDeadline(now, stored,
+                prefs.getLong(KEY_DURATION, BACKOFF_STEPS_MS[0]), boot, prefs.getInt(KEY_BOOT_COUNT, -1));
+        if (until <= now) {
+            prefs.edit().remove(KEY_UNTIL_ELAPSED).commit();
+            return 0L;
+        }
+        if (until != stored) {
+            prefs.edit().putLong(KEY_UNTIL_ELAPSED, until).putInt(KEY_BOOT_COUNT, boot).commit();
+        }
+        return remainingSeconds(now, until);
     }
 
-    public static synchronized int getFailedAttempts(Context context) {
-        return getPrefs(context).getInt(KEY_FAILED_ATTEMPTS, 0);
-    }
-
-    /** Records a failed authentication attempt using the monotonic clock. */
+    /** Records one failed attempt and returns how many were made in this cycle. */
     public static synchronized int recordFailure(Context context) {
-        return recordFailure(context, SystemClock.elapsedRealtime());
-    }
-
-    public static synchronized int recordFailure(Context context, long currentElapsedMs) {
-        SharedPreferences prefs = getPrefs(context);
+        SharedPreferences prefs = AppLockSettings.securityPrefs(context);
         int failures = prefs.getInt(KEY_FAILED_ATTEMPTS, 0) + 1;
-        int cycle = prefs.getInt(KEY_COOLDOWN_CYCLE, 0);
         SharedPreferences.Editor editor = prefs.edit();
-        if (shouldTriggerCooldown(failures)) {
-            long durationMs = getCooldownDurationMs(cycle);
-            int bootCount = getBootCount(context);
-            editor.putLong(KEY_COOLDOWN_UNTIL_ELAPSED, currentElapsedMs + durationMs);
-            editor.putInt(KEY_COOLDOWN_BOOT_COUNT, bootCount);
-            editor.putInt(KEY_COOLDOWN_CYCLE, cycle + 1);
-            editor.putInt(KEY_FAILED_ATTEMPTS, 0);
+        if (failures >= MAX_FAILED_ATTEMPTS) {
+            int cycle = prefs.getInt(KEY_CYCLE, 0);
+            long duration = getCooldownDurationMs(cycle);
+            editor.putLong(KEY_UNTIL_ELAPSED, SystemClock.elapsedRealtime() + duration)
+                    .putLong(KEY_DURATION, duration)
+                    .putInt(KEY_BOOT_COUNT, getBootCount(context))
+                    .putInt(KEY_CYCLE, cycle + 1)
+                    .putInt(KEY_FAILED_ATTEMPTS, 0);
         } else {
             editor.putInt(KEY_FAILED_ATTEMPTS, failures);
         }
-        editor.apply();
+        editor.commit();
         return failures;
     }
 
-    public static synchronized long getCooldownUntil(Context context) {
-        return getPrefs(context).getLong(KEY_COOLDOWN_UNTIL_ELAPSED, 0L);
-    }
-
     public static synchronized void reset(Context context) {
-        getPrefs(context).edit()
-                .putInt(KEY_FAILED_ATTEMPTS, 0)
-                .putLong(KEY_COOLDOWN_UNTIL_ELAPSED, 0L)
-                .putInt(KEY_COOLDOWN_CYCLE, 0)
-                .putInt(KEY_COOLDOWN_BOOT_COUNT, getBootCount(context))
-                .apply();
+        AppLockSettings.securityPrefs(context).edit()
+                .remove(KEY_FAILED_ATTEMPTS)
+                .remove(KEY_UNTIL_ELAPSED)
+                .remove(KEY_DURATION)
+                .remove(KEY_CYCLE)
+                .remove(KEY_BOOT_COUNT)
+                .commit();
     }
 
-    static String legacySecurityPrefName() {
-        return PREF_NAME;
+    private static int getBootCount(Context context) {
+        return Settings.Global.getInt(context.getContentResolver(), Settings.Global.BOOT_COUNT, -1);
     }
 }

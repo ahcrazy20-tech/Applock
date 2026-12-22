@@ -23,7 +23,16 @@ public final class LockStateManager {
 
     private static final LockStateManager INSTANCE = new LockStateManager();
 
+    /** How long a requested lock screen may take to appear before it is requested again. */
+    static final long PENDING_TIMEOUT_MS = 2_000L;
+    /** Time for the launcher to come up after the user backs out of the lock screen. */
+    static final long LEAVING_GRACE_MS = 800L;
+
     private String pendingPackage = null;
+    private long pendingSinceMs = 0L;
+    private boolean lockScreenVisible = false;
+    private String leavingPackage = null;
+    private long leavingUntilMs = 0L;
     private String activeForegroundPackage = null;
     /** Package -> monotonic elapsedRealtime() timestamp when the user left that unlocked app. */
     private final Map<String, Long> unlockedSinceExitMs = new HashMap<>();
@@ -42,7 +51,17 @@ public final class LockStateManager {
             return LockState.LOCKED;
         }
         if (packageName.equals(pendingPackage)) {
-            return LockState.PENDING_AUTH;
+            // A lock screen that never appeared, or that went away, must not keep the app open.
+            if (lockScreenVisible || nowElapsedMs - pendingSinceMs < PENDING_TIMEOUT_MS) {
+                return LockState.PENDING_AUTH;
+            }
+            pendingPackage = null;
+        }
+        if (packageName.equals(leavingPackage)) {
+            if (nowElapsedMs < leavingUntilMs) {
+                return LockState.PENDING_AUTH;
+            }
+            leavingPackage = null;
         }
         if (packageName.equals(activeUnlockedPackage)) {
             return LockState.UNLOCKED;
@@ -109,9 +128,10 @@ public final class LockStateManager {
     }
 
     /** Marks {@code packageName} as awaiting authentication without unlocking it. */
-    public synchronized void markPendingAuth(String packageName) {
+    public synchronized void markPendingAuth(String packageName, long nowElapsedMs) {
         if (packageName != null && !packageName.isEmpty()) {
             pendingPackage = packageName;
+            pendingSinceMs = nowElapsedMs;
         }
     }
 
@@ -123,6 +143,7 @@ public final class LockStateManager {
         if (packageName.equals(pendingPackage)) {
             pendingPackage = null;
         }
+        leavingPackage = null;
         unlockedSinceExitMs.remove(packageName);
         activeUnlockedPackage = packageName;
         activeForegroundPackage = packageName;
@@ -139,6 +160,18 @@ public final class LockStateManager {
         if (packageName != null && packageName.equals(activeUnlockedPackage)) {
             activeUnlockedPackage = null;
         }
+    }
+
+    /** Reported by the lock screen itself, so {@link LockState#PENDING_AUTH} lasts while it shows. */
+    public synchronized void setLockScreenVisible(boolean visible) {
+        lockScreenVisible = visible;
+    }
+
+    /** The user backed out of the lock screen and is on the way Home; the app stays locked. */
+    public synchronized void cancelAndLeave(String packageName, long nowElapsedMs) {
+        cancelAuthentication(packageName);
+        leavingPackage = packageName;
+        leavingUntilMs = nowElapsedMs + LEAVING_GRACE_MS;
     }
 
     /** Global relock triggered when the screen turns off. */

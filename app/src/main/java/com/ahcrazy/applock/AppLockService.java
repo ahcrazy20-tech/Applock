@@ -58,7 +58,6 @@ public class AppLockService extends Service {
     private HandlerThread workerThread;
     private Handler workerHandler;
     private Runnable monitorRunnable;
-    private String lastPackage = "";
     private String lastKnownForeground = null;
     private BroadcastReceiver screenReceiver;
     private SharedPreferences.OnSharedPreferenceChangeListener prefListener;
@@ -90,7 +89,6 @@ public class AppLockService extends Service {
                 if (Intent.ACTION_SCREEN_OFF.equals(action)) {
                     isScreenOn = false;
                     LockStateManager.getInstance().onScreenOff();
-                    lastPackage = "";
                     lastKnownForeground = null;
                     if (workerHandler != null && monitorRunnable != null) {
                         workerHandler.removeCallbacks(monitorRunnable);
@@ -154,15 +152,12 @@ public class AppLockService extends Service {
         LockStateManager stateManager = LockStateManager.getInstance();
         if (stateManager.shouldPromptLock(cachedLockedApps, currentApp, getPackageName(),
                 cachedAntiTamperEnabled, nowElapsedMs, cachedRelockTimeoutMs)) {
-            if (AppLockPolicy.isNewForeground(currentApp, lastPackage)) {
-                lastPackage = currentApp;
-                stateManager.markPendingAuth(currentApp);
-                if (!LockScreenLauncher.launch(this, currentApp)) {
-                    stateManager.cancelAuthentication(currentApp);
-                }
+            // Asked again on every tick while the app is LOCKED, so a lock screen that failed to
+            // start or was dismissed always comes back.
+            stateManager.markPendingAuth(currentApp, nowElapsedMs);
+            if (!LockScreenLauncher.launch(this, currentApp)) {
+                stateManager.cancelAuthentication(currentApp);
             }
-        } else if (currentApp != null && !currentApp.equals(getPackageName())) {
-            lastPackage = currentApp;
         }
 
         scheduleNextTick(POLL_INTERVAL_ACTIVE_MS);

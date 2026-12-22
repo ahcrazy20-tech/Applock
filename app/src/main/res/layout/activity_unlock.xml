@@ -73,6 +73,7 @@
                 android:id="@+id/pinKeypadGrid"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layoutDirection="ltr"
                 android:columnCount="3"
                 android:rowCount="4"
                 android:useDefaultMargins="true">
@@ -101,6 +102,14 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
             android:text="@string/unlock_with_biometric" />
+
+        <Button
+            android:id="@+id/btnForgotPin"
+            style="@style/Widget.MaterialComponents.Button.TextButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/forgot_pin" />
 
         <Button
             android:id="@+id/btnGoHome"
