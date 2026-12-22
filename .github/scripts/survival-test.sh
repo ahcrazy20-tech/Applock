@@ -40,7 +40,14 @@ prepare() {
     adb shell settings put secure accessibility_enabled 1
   fi
   adb shell am start -n $PKG/.MainActivity > /dev/null
-  sleep 5
+  # Pressing Home before a cold emulator has shown AppLock would mean it never started protection.
+  local started=$SECONDS
+  until adb shell dumpsys activity services $PKG | grep -q isForeground=true; do
+    [ $((SECONDS - started)) -lt 60 ] || { echo "  protection did not start: $(front)"; break; }
+    sleep 1
+  done
+  echo "  protection started after $((SECONDS - started)) s"
+  sleep 3
   home
 }
 
@@ -62,8 +69,7 @@ adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
 for how in swipe_away kill_process stop_button; do
   echo "== $engine, $how"
   prepare $engine
-  # The first start on a cold emulator can be slow.
-  if ! locked && ! locked; then echo "RESULT $engine $how: NOT LOCKED BEFORE THE TEST ($(front))"; failed=1; continue; fi
+  if ! locked; then echo "RESULT $engine $how: NOT LOCKED BEFORE THE TEST ($(front))"; failed=1; continue; fi
   home
   before=$(pids)
   start=$SECONDS
