@@ -21,6 +21,8 @@ final class RecentsScanner {
         /** The locked app, or null when the launcher does not say which app this is. */
         final String packageName;
         final Rect bounds;
+        /** A view id inside it says that this is a preview. */
+        private boolean known;
 
         Card(AccessibilityNodeInfo node, String packageName, Rect bounds) {
             this.node = node;
@@ -61,7 +63,7 @@ final class RecentsScanner {
     static Result scan(AccessibilityNodeInfo root, Rect screen, Map<String, String> lockedLabels,
                        boolean knownRecents) {
         RecentsScanner scanner = new RecentsScanner(screen, lockedLabels, knownRecents);
-        scanner.visit(root, null, false);
+        scanner.visit(root, null, false, false);
         if (!scanner.result.recents) {
             // Home screen folders and widgets carry app names too.
             scanner.result.locked.clear();
@@ -70,7 +72,8 @@ final class RecentsScanner {
     }
 
     /** @return true when this node or something inside it has text */
-    private boolean visit(AccessibilityNodeInfo node, Card parentCard, boolean inContainer) {
+    private boolean visit(AccessibilityNodeInfo node, Card parentCard, boolean inContainer,
+                          boolean parentIsContainer) {
         if (node == null || ++visited > MAX_NODES) {
             return false;
         }
@@ -86,8 +89,11 @@ final class RecentsScanner {
         Card card = parentCard;
         if (card == null && !container && !node.isScrollable()
                 // Cards still off screen are found early, so they are covered when they slide in.
-                && (isCardSized(bounds) || (task && !visible))) {
+                && (isCardSized(bounds) || (!visible && parentIsContainer && node.getChildCount() > 0))) {
             card = new Card(node, null, bounds);
+        }
+        if (task && card != null) {
+            card.known = true;
         }
         if (visible && (container || (task && card != null))) {
             result.recents = true;
@@ -108,9 +114,9 @@ final class RecentsScanner {
             }
         }
         for (int i = 0; i < node.getChildCount(); i++) {
-            hasText |= visit(node.getChild(i), card, inContainer || container);
+            hasText |= visit(node.getChild(i), card, inContainer || container, container);
         }
-        if (task && !hasText && card != null && card.node == node) {
+        if (card != null && card.node == node && card.known && !hasText) {
             // The name is still loading: covered until it is known.
             cover(card, null);
         }

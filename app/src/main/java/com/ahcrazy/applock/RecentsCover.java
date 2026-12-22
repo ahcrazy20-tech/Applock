@@ -46,13 +46,8 @@ final class RecentsCover {
         this.service = service;
     }
 
+    /** Shows exactly these boxes; without any, the window stays ready but empty. */
     void show(List<Box> boxes) {
-        if (boxes.isEmpty()) {
-            if (view != null) {
-                view.setBoxes(boxes);
-            }
-            return;
-        }
         if (view == null) {
             BoxView added = new BoxView(service);
             try {
@@ -120,8 +115,10 @@ final class RecentsCover {
         }
 
         void setBoxes(List<Box> next) {
-            boxes = new ArrayList<>(next);
-            invalidate();
+            if (!next.isEmpty() || !boxes.isEmpty()) {
+                boxes = new ArrayList<>(next);
+                invalidate();
+            }
         }
 
         @Override

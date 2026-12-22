@@ -29,7 +29,8 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Build
-        run: gradle :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace
+        # Maven Central sometimes limits shared runners (HTTP 429), so one more try.
+        run: gradle :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace || (sleep 60; gradle :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace)
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api-level }}

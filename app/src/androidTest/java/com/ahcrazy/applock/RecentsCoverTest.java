@@ -110,6 +110,18 @@ public class RecentsCoverTest {
         return boxes.stream().anyMatch(box -> LOCKED.equals(box.packageName));
     }
 
+    private boolean coverIsDrawn() {
+        List<RecentsCover.Box> boxes = RecentsGuard.shown;
+        Bitmap screen = automation.takeScreenshot();
+        if (boxes.isEmpty() || screen == null) {
+            return false;
+        }
+        Rect area = boxes.get(0).bounds;
+        int x = Math.max(2, Math.min(screen.getWidth() - 2, area.centerX()));
+        return screen.copy(Bitmap.Config.ARGB_8888, false).getPixel(x, area.top + area.height() / 8)
+                == RecentsCover.COLOR;
+    }
+
     /** What is really on the display, not what AppLock believes it drew. */
     private void assertCoverIsOnScreen(String name) {
         SystemClock.sleep(1000);
@@ -132,7 +144,9 @@ public class RecentsCoverTest {
         long start = SystemClock.uptimeMillis();
         automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_RECENTS);
         waitFor("cover from an app", this::lockedCovered);
-        Log.i(TAG, "Covered after ms: " + (SystemClock.uptimeMillis() - start));
+        long decided = SystemClock.uptimeMillis() - start;
+        waitFor("cover drawn", this::coverIsDrawn);
+        Log.i(TAG, "Covered after ms: " + decided + ", drawn: " + (SystemClock.uptimeMillis() - start));
         assertCoverIsOnScreen("from-app");
         automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME);
         waitFor("cover gone at home", () -> RecentsGuard.shown.isEmpty());
@@ -146,9 +160,23 @@ public class RecentsCoverTest {
         automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_RECENTS);
         waitFor("cover from home", this::lockedCovered);
         assertCoverIsOnScreen("from-home");
-        shell("input swipe 300 1000 800 1000 400");
-        SystemClock.sleep(1500);
-        dump("after-swipe");
+        Thread swipe = new Thread(() -> {
+            try {
+                shell("input swipe 250 700 900 700 1500");
+            } catch (Exception e) {
+                Log.e(TAG, "swipe", e);
+            }
+        });
+        swipe.start();
+        for (int i = 0; i < 4; i++) {
+            SystemClock.sleep(300);
+            picture("during-swipe-" + i);
+        }
+        swipe.join();
+        assertCoverIsOnScreen("after-swipe");
+        assertTrue("the locked card is in the middle now", RecentsGuard.shown.stream().anyMatch(box ->
+                LOCKED.equals(box.packageName) && box.bounds.contains(
+                        context.getResources().getDisplayMetrics().widthPixels / 2, 1000)));
         for (RecentsCover.Box box : RecentsGuard.shown) {
             assertTrue("a box covers one card, not the screen",
                     box.bounds.width() < context.getResources().getDisplayMetrics().widthPixels);
@@ -165,6 +193,10 @@ public class RecentsCoverTest {
                 dump(root, "");
             }
         }
+        picture(name);
+    }
+
+    private void picture(String name) {
         Bitmap screen = automation.takeScreenshot();
         Bitmap small = Bitmap.createScaledBitmap(screen.copy(Bitmap.Config.ARGB_8888, false), 360,
                 360 * screen.getHeight() / screen.getWidth(), true);
@@ -172,7 +204,7 @@ public class RecentsCoverTest {
         small.compress(Bitmap.CompressFormat.JPEG, 60, out);
         String image = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
         for (int i = 0; i < image.length(); i += 3000) {
-            Log.i(TAG, "IMG " + name + " " + image.substring(i, Math.min(image.length(), i + 3000)));
+            Log.i(TAG, "IMG " + name.replace(' ', '-') + " " + image.substring(i, Math.min(image.length(), i + 3000)));
         }
     }
 

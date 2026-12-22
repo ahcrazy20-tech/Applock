@@ -36,6 +36,8 @@ final class RecentsGuard {
     private static final long RESCAN_MS = 100L;
     /** Looks after a trigger, because the screen may still be on its way in. */
     private static final long[] LOOK_AGAIN_MS = {40L, 80L, 120L, 200L, 400L};
+    /** An open menu hides the cards from a normal search of the window, but not from this one. */
+    private static final String CONTAINER_ID = ":id/overview_panel";
     private static final long UNREADABLE_MS = 400L;
 
     /** What the last open-apps screen looked like, for the status report. Names no apps. */
@@ -63,6 +65,8 @@ final class RecentsGuard {
     private List<RecentsScanner.Card> cards = Collections.emptyList();
     private long scannedAtMs;
     private long unreadableSinceMs;
+    private boolean missed;
+    private boolean launcherVisible;
 
     RecentsGuard(AccessibilityService service, Supplier<LockRules> rules) {
         this.service = service;
@@ -122,14 +126,21 @@ final class RecentsGuard {
         }
         RecentsScanner.Result result = isWanted() ? scan() : null;
         if (result == null) {
+            if (!cards.isEmpty() && !missed) {
+                // One failed look can happen in the middle of an animation; do not flicker.
+                missed = true;
+                worker.postDelayed(look, FOLLOW_MS);
+                return;
+            }
             cards = Collections.emptyList();
             unreadableSinceMs = 0L;
-            hide();
+            hide(launcherVisible);
             if (looks < LOOK_AGAIN_MS.length) {
                 worker.postDelayed(look, LOOK_AGAIN_MS[looks++]);
             }
             return;
         }
+        missed = false;
         scannedAtMs = SystemClock.uptimeMillis();
         looks = 0;
         cards = result.locked;
@@ -190,6 +201,7 @@ final class RecentsGuard {
 
     /** @return null when the open-apps screen is not showing */
     private RecentsScanner.Result scan() {
+        launcherVisible = false;
         try {
             Map<String, String> names = labels.get(rules.get().lockedAppsNow());
             for (AccessibilityWindowInfo window : service.getWindows()) {
@@ -202,10 +214,18 @@ final class RecentsGuard {
                         || !isLauncher(root.getPackageName().toString())) {
                     continue;
                 }
+                launcherVisible = true;
                 RecentsScanner.Result result =
                         RecentsScanner.scan(root, screen(), names, isRecentsClass());
                 if (result.recents) {
                     return result;
+                }
+                for (AccessibilityNodeInfo container : root.findAccessibilityNodeInfosByViewId(
+                        root.getPackageName() + CONTAINER_ID)) {
+                    result = RecentsScanner.scan(container, screen(), names, false);
+                    if (result.recents) {
+                        return result;
+                    }
                 }
             }
         } catch (RuntimeException e) {
@@ -234,10 +254,15 @@ final class RecentsGuard {
         });
     }
 
-    private void hide() {
+    /** @param ready keep the empty window, so the next cover appears without delay */
+    private void hide(boolean ready) {
         main.post(() -> {
             shown = Collections.emptyList();
-            cover.remove();
+            if (stopped || !ready) {
+                cover.remove();
+            } else {
+                cover.show(Collections.emptyList());
+            }
         });
     }
 

@@ -66,7 +66,7 @@ public class RecentsScannerTest {
     @Test
     public void aCardWithoutANameIsCovered() {
         RecentsScanner.Result result = scan(node("overview_panel", null, SCREEN,
-                node("task", null, LEFT), node("task", "Browser", MIDDLE)));
+                node(null, null, LEFT, node("snapshot", null, LEFT)), node("task", "Browser", MIDDLE)));
         assertEquals(1, result.locked.size());
         assertNull(result.locked.get(0).packageName);
     }
