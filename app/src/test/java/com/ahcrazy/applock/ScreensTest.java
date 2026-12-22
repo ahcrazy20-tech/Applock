@@ -3,8 +3,12 @@ package com.ahcrazy.applock;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.os.Looper;
 import android.view.View;
 
 import androidx.test.core.app.ApplicationProvider;
@@ -16,13 +20,16 @@ import org.junit.runner.RunWith;
 import org.robolectric.ParameterizedRobolectricTestRunner;
 import org.robolectric.Robolectric;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 
 import static org.junit.Assert.assertFalse;
 
@@ -62,6 +69,11 @@ public class ScreensTest {
                 .putExtra(UnlockActivity.EXTRA_LOCKED_PACKAGE, context.getPackageName());
         Activity activity = Robolectric.buildActivity(screen, intent).setup().get();
         assertFalse(name + " closed itself", activity.isFinishing());
+        // Lets background loading and the opening animations finish first.
+        for (int i = 0; i < 20; i++) {
+            Thread.sleep(20);
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100));
+        }
         View view = activity.getWindow().getDecorView();
         Bitmap bitmap = Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888);
         view.draw(new Canvas(bitmap));
@@ -69,6 +81,21 @@ public class ScreensTest {
         assertFalse(!directory.isDirectory() && !directory.mkdirs());
         try (FileOutputStream out = new FileOutputStream(new File(directory, name + "-" + variant + ".jpg"))) {
             bitmap.compress(Bitmap.CompressFormat.JPEG, 80, out);
+        }
+    }
+
+    private void installApps(String... names) {
+        for (String name : names) {
+            ActivityInfo activity = new ActivityInfo();
+            activity.packageName = "com.example." + name.toLowerCase(Locale.ROOT);
+            activity.name = activity.packageName + ".Main";
+            activity.applicationInfo = new ApplicationInfo();
+            activity.applicationInfo.packageName = activity.packageName;
+            activity.applicationInfo.nonLocalizedLabel = name;
+            ResolveInfo info = new ResolveInfo();
+            info.activityInfo = activity;
+            Shadows.shadowOf(context.getPackageManager()).addResolveInfoForIntent(
+                    new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), info);
         }
     }
 
@@ -88,6 +115,8 @@ public class ScreensTest {
         AdminSession.grant();
         open(SettingsActivity.class, "settings");
         AdminSession.grant();
+        installApps("Bank", "Camera", "Chat", "Gallery", "Mail", "Maps");
+        AppLockSettings.setAppLocked(context, "com.example.chat", true);
         open(AppSelectionActivity.class, "apps");
     }
 

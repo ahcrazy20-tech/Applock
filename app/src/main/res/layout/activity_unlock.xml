@@ -3,6 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="@drawable/bg_unlock"
     android:orientation="vertical">
 
     <ScrollView
@@ -25,12 +26,20 @@
                 android:gravity="center_horizontal"
                 android:paddingTop="24dp">
 
-                <ImageView
-                    android:id="@+id/lockedAppIcon"
-                    android:layout_width="64dp"
-                    android:layout_height="64dp"
-                    android:contentDescription="@string/unlock_app_icon_desc"
-                    app:srcCompat="@drawable/ic_lock" />
+                <FrameLayout
+                    android:id="@+id/lockedAppBadge"
+                    android:layout_width="96dp"
+                    android:layout_height="96dp"
+                    android:background="@drawable/bg_badge">
+
+                    <ImageView
+                        android:id="@+id/lockedAppIcon"
+                        android:layout_width="56dp"
+                        android:layout_height="56dp"
+                        android:layout_gravity="center"
+                        android:contentDescription="@string/unlock_app_icon_desc"
+                        app:srcCompat="@drawable/ic_lock" />
+                </FrameLayout>
 
                 <TextView
                     android:layout_width="match_parent"
@@ -70,14 +79,10 @@
                     android:gravity="center_horizontal"
                     android:visibility="gone">
 
-                <TextView
-                    android:layout_width="match_parent"
+                <com.ahcrazy.applock.PinDotsView
+                    android:id="@+id/pinDots"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:id="@+id/pinDotsText"
-                    android:gravity="center"
-                    android:textSize="24sp"
-                    android:letterSpacing="0.25"
-                    android:minHeight="40dp"
                     android:layout_marginBottom="8dp"
                     android:accessibilityLiveRegion="polite" />
 

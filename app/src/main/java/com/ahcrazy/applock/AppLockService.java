@@ -27,13 +27,17 @@ public class AppLockService extends Service {
     private static final String TAG = "AppLockService";
     private static final int NOTIFICATION_ID = 1001;
     private static final long POLL_MS = 500L;
+    /** Nothing to lock right now, but the locking hours may begin. */
     private static final long IDLE_MS = 5_000L;
+    /** Behind the phone's own lock screen; unlocking the phone wakes the loop at once. */
+    private static final long KEYGUARD_MS = 2_000L;
     private static final long HEALTH_CHECK_MS = 60_000L;
 
-    private static volatile boolean running;
+    private static volatile AppLockService instance;
 
     private HandlerThread workerThread;
-    private Handler worker;
+    /** Read by tests. */
+    Handler worker;
     private final Runnable tick = this::onTick;
     private volatile boolean screenOn = true;
     private long nextHealthCheckMs;
@@ -44,21 +48,29 @@ public class AppLockService extends Service {
     private BroadcastReceiver newAppReceiver;
 
     static boolean isRunning() {
-        return running;
+        return instance != null;
+    }
+
+    /** Something changed that decides whether this service has to poll. */
+    static void wake() {
+        AppLockService service = instance;
+        if (service != null) {
+            service.schedule(0L);
+        }
     }
 
     @Override
     public void onCreate() {
         super.onCreate();
-        running = true;
         PowerManager power = getSystemService(PowerManager.class);
         screenOn = power == null || power.isInteractive();
-        rules = new LockRules.Watcher(this);
         detector = new ForegroundDetector(this);
 
         workerThread = new HandlerThread("AppLockMonitor");
         workerThread.start();
         worker = new Handler(workerThread.getLooper());
+        rules = new LockRules.Watcher(this, AppLockService::wake);
+        instance = this;
 
         screenReceiver = new BroadcastReceiver() {
             @Override
@@ -96,13 +108,13 @@ public class AppLockService extends Service {
 
     private void schedule(long delayMs) {
         worker.removeCallbacks(tick);
-        if (running && screenOn) {
+        if (instance == this && screenOn) {
             worker.postDelayed(tick, delayMs);
         }
     }
 
     private void onTick() {
-        if (!running || !screenOn) {
+        if (instance != this || !screenOn) {
             return;
         }
         long now = android.os.SystemClock.elapsedRealtime();
@@ -113,8 +125,18 @@ public class AppLockService extends Service {
         LockRules current = rules.get();
         boolean accessibilityWorks = current.accessibilityEngineEnabled
                 && AppLockAccessibilityService.isServiceConnected();
-        if (!current.protectionEnabled || accessibilityWorks || LockEngine.isKeyguardShowing(this)) {
-            schedule(LockEngine.isKeyguardShowing(this) ? POLL_MS : IDLE_MS);
+        if (accessibilityWorks) {
+            // The other engine is told about every app switch and calls wake() when it stops.
+            schedule(nextHealthCheckMs - now);
+            return;
+        }
+        if (LockEngine.isKeyguardShowing(this)) {
+            schedule(KEYGUARD_MS);
+            return;
+        }
+        if (!current.protectionEnabled
+                || (current.lockedAppsNow().isEmpty() && !current.antiTamperEnabled)) {
+            schedule(IDLE_MS);
             return;
         }
         LockEngine.enforce(this, current, detector.current());
@@ -138,7 +160,7 @@ public class AppLockService extends Service {
 
     @Override
     public void onDestroy() {
-        running = false;
+        instance = null;
         worker.removeCallbacksAndMessages(null);
         workerThread.quitSafely();
         rules.stop();

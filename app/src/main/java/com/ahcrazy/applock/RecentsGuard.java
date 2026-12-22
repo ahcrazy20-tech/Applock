@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 
 /**
@@ -39,6 +40,13 @@ final class RecentsGuard {
     /** The launcher is on screen already, so the cards can appear at any moment. */
     private static final long LAUNCHER_LOOK_MS = 50L;
     private static final int LAUNCHER_LOOKS = 16;
+    /** Looks that a change inside the launcher is worth; each further change brings new ones. */
+    private static final int CONTENT_LOOKS = 4;
+    /** After this many looks in vain an animated widget is the likely cause, so look less often. */
+    private static final int CALM_AFTER_LOOKS = 40;
+    private static final long CALM_LOOK_MS = 200L;
+    /** A change after this much silence is new, not one more step of an animation. */
+    private static final long QUIET_MS = 1_000L;
     /** An open menu hides the cards from a normal search of the window, but not from this one. */
     private static final String CONTAINER_ID = ":id/overview_panel";
     private static final long UNREADABLE_MS = 400L;
@@ -47,6 +55,9 @@ final class RecentsGuard {
     private static volatile String lastResult = "not seen yet";
     /** Boxes on screen right now; read by tests. */
     static volatile List<RecentsCover.Box> shown = Collections.emptyList();
+
+    /** Searches of the screen since the start; read by tests. */
+    static volatile int totalLooks;
 
     private final AccessibilityService service;
     private final Supplier<LockRules> rules;
@@ -59,12 +70,20 @@ final class RecentsGuard {
     private final Runnable follow = this::follow;
     private final String recentsPackage = recentsPackage();
 
+    private final AtomicBoolean triggerQueued = new AtomicBoolean();
+    private final AtomicBoolean contentQueued = new AtomicBoolean();
     private volatile boolean stopped;
     private volatile Set<String> launchers = Collections.emptySet();
     private volatile String windowClass = "";
 
     // Worker thread only.
+    private boolean screenOn = true;
     private int looks;
+    /** Looks at the launcher without finding the open-apps screen, since the last real trigger. */
+    private int looksInVain;
+    private long lastLookMs;
+    /** When the next look is due, or 0 when none is planned. */
+    private long nextLookMs;
     private List<RecentsScanner.Card> cards = Collections.emptyList();
     private long scannedAtMs;
     private long unreadableSinceMs;
@@ -101,16 +120,71 @@ final class RecentsGuard {
 
     /** Something changed that may have brought up the open-apps screen. */
     void trigger() {
-        if (!stopped && isWanted()) {
+        if (!stopped && isWanted() && triggerQueued.compareAndSet(false, true)) {
             worker.post(() -> {
+                triggerQueued.set(false);
                 looks = 0;
+                looksInVain = 0;
                 triggeredAtMs = SystemClock.uptimeMillis();
-                if (cards.isEmpty()) {
-                    worker.removeCallbacks(look);
-                    worker.post(look);
+                if (screenOn && cards.isEmpty()) {
+                    lookIn(lastLookMs + FOLLOW_MS - triggeredAtMs);
                 }
             });
         }
+    }
+
+    /** Something inside the launcher changed; often only a widget, so this costs less. */
+    void onContentChanged() {
+        if (!stopped && isWanted() && contentQueued.compareAndSet(false, true)) {
+            worker.post(() -> {
+                contentQueued.set(false);
+                looks = Math.min(looks, LAUNCHER_LOOKS - CONTENT_LOOKS);
+                if (!screenOn || !cards.isEmpty()) {
+                    return;
+                }
+                long now = SystemClock.uptimeMillis();
+                if (now - lastLookMs > QUIET_MS) {
+                    looksInVain = 0;
+                }
+                long due = Math.max(now, lastLookMs + launcherLookMs());
+                if (nextLookMs == 0L) {
+                    triggeredAtMs = now;
+                }
+                if (nextLookMs == 0L || nextLookMs > due) {
+                    lookIn(due - now);
+                }
+            });
+        }
+    }
+
+    /** Nothing is looked at while the screen is off. Covers stay, so none is missing afterwards. */
+    void setScreenOn(boolean on) {
+        if (stopped) {
+            return;
+        }
+        worker.post(() -> {
+            screenOn = on;
+            worker.removeCallbacks(look);
+            worker.removeCallbacks(follow);
+            nextLookMs = 0L;
+            if (on) {
+                looks = 0;
+                looksInVain = 0;
+                triggeredAtMs = SystemClock.uptimeMillis();
+                lookIn(0L);
+            }
+        });
+    }
+
+    private long launcherLookMs() {
+        return looksInVain < CALM_AFTER_LOOKS ? LAUNCHER_LOOK_MS : CALM_LOOK_MS;
+    }
+
+    private void lookIn(long delayMs) {
+        long delay = Math.max(0L, delayMs);
+        worker.removeCallbacks(look);
+        nextLookMs = SystemClock.uptimeMillis() + delay;
+        worker.postDelayed(look, delay);
     }
 
     void stop() {
@@ -128,23 +202,29 @@ final class RecentsGuard {
     }
 
     private void look() {
-        if (stopped) {
+        nextLookMs = 0L;
+        if (stopped || !screenOn) {
             return;
         }
+        lastLookMs = SystemClock.uptimeMillis();
+        totalLooks++;
         RecentsScanner.Result result = isWanted() ? scan() : null;
         if (result == null) {
             if (!cards.isEmpty() && !missed) {
                 // One failed look can happen in the middle of an animation; do not flicker.
                 missed = true;
-                worker.postDelayed(look, FOLLOW_MS);
+                lookIn(FOLLOW_MS);
                 return;
             }
             cards = Collections.emptyList();
             unreadableSinceMs = 0L;
             hide(launcherVisible);
             covering = false;
+            if (launcherVisible) {
+                looksInVain++;
+            }
             if (looks < (launcherVisible ? LAUNCHER_LOOKS : LOOK_AGAIN_MS.length)) {
-                worker.postDelayed(look, launcherVisible ? LAUNCHER_LOOK_MS : LOOK_AGAIN_MS[looks]);
+                lookIn(launcherVisible ? launcherLookMs() : LOOK_AGAIN_MS[looks]);
                 looks++;
             }
             return;
@@ -152,6 +232,7 @@ final class RecentsGuard {
         missed = false;
         scannedAtMs = SystemClock.uptimeMillis();
         looks = 0;
+        looksInVain = 0;
         cards = result.locked;
         if (!covering) {
             covering = true;
@@ -177,12 +258,16 @@ final class RecentsGuard {
         }
         show(boxes);
         worker.removeCallbacks(follow);
-        worker.postDelayed(cards.isEmpty() ? look : follow, cards.isEmpty() ? RESCAN_MS : FOLLOW_MS);
+        if (cards.isEmpty()) {
+            lookIn(RESCAN_MS);
+        } else {
+            worker.postDelayed(follow, FOLLOW_MS);
+        }
     }
 
     /** Moves the covers with their cards between two full scans. */
     private void follow() {
-        if (stopped) {
+        if (stopped || !screenOn) {
             return;
         }
         if (SystemClock.uptimeMillis() - scannedAtMs >= RESCAN_MS) {

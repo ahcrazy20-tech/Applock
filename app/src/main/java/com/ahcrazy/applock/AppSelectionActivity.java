@@ -2,13 +2,12 @@ package com.ahcrazy.applock;
 
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
-import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
-import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
@@ -16,9 +15,11 @@ import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
-import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.DiffUtil;
+import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.materialswitch.MaterialSwitch;
 
 import java.text.Collator;
@@ -36,19 +37,25 @@ public class AppSelectionActivity extends SecureActivity {
     static final class AppInfo {
         final String name;
         final String packageName;
-        final Drawable icon;
+        private final ApplicationInfo source;
+        private final String searchName;
         boolean locked;
 
-        AppInfo(String name, String packageName, Drawable icon, boolean locked) {
+        AppInfo(String name, ApplicationInfo source, boolean locked) {
             this.name = name;
-            this.packageName = packageName;
-            this.icon = icon;
+            this.packageName = source.packageName;
+            this.source = source;
+            this.searchName = name.toLowerCase(Locale.getDefault());
             this.locked = locked;
         }
     }
 
     private final ExecutorService loader = Executors.newSingleThreadExecutor();
     private final AppAdapter adapter = new AppAdapter();
+    private List<AppInfo> apps;
+    private AppIcons icons;
+    private MaterialToolbar toolbar;
+    private RecyclerView list;
     private View emptyText;
     private EditText search;
 
@@ -59,10 +66,12 @@ public class AppSelectionActivity extends SecureActivity {
             return;
         }
         setContentView(R.layout.activity_app_selection);
+        icons = new AppIcons(this, getResources().getDimensionPixelSize(R.dimen.app_icon));
+        toolbar = findViewById(R.id.toolbar);
         emptyText = findViewById(R.id.emptyText);
         search = findViewById(R.id.searchInput);
-        RecyclerView list = findViewById(R.id.appList);
-        list.setLayoutManager(new LinearLayoutManager(this));
+        list = findViewById(R.id.appList);
+        list.setHasFixedSize(true);
         list.setAdapter(adapter);
         search.addTextChangedListener(new TextWatcher() {
             @Override
@@ -81,11 +90,12 @@ public class AppSelectionActivity extends SecureActivity {
 
         Context app = getApplicationContext();
         loader.execute(() -> {
-            List<AppInfo> apps = loadApps(app);
+            List<AppInfo> loaded = loadApps(app);
             runOnUiThread(() -> {
                 findViewById(R.id.loading).setVisibility(View.GONE);
-                adapter.all = apps;
+                apps = loaded;
                 showMatches();
+                showLockedCount();
             });
         });
     }
@@ -93,15 +103,38 @@ public class AppSelectionActivity extends SecureActivity {
     @Override
     protected void onDestroy() {
         loader.shutdown();
+        if (icons != null) {
+            icons.close();
+        }
         super.onDestroy();
     }
 
     private void showMatches() {
-        adapter.filter(search.getText().toString());
-        boolean loaded = findViewById(R.id.loading).getVisibility() == View.GONE;
-        emptyText.setVisibility(loaded && adapter.shown.isEmpty() ? View.VISIBLE : View.GONE);
+        if (apps == null) {
+            return;
+        }
+        String wanted = search.getText().toString().trim().toLowerCase(Locale.getDefault());
+        List<AppInfo> matches = new ArrayList<>();
+        for (AppInfo app : apps) {
+            if (app.searchName.contains(wanted)) {
+                matches.add(app);
+            }
+        }
+        adapter.submitList(matches, () -> list.scrollToPosition(0));
+        emptyText.setVisibility(matches.isEmpty() ? View.VISIBLE : View.GONE);
     }
 
+    private void showLockedCount() {
+        int locked = 0;
+        for (AppInfo app : apps) {
+            if (app.locked) {
+                locked++;
+            }
+        }
+        toolbar.setSubtitle(getString(R.string.status_on_detail, locked));
+    }
+
+    /** Names only: icons are slow to load, so each one is loaded when its row appears. */
     static List<AppInfo> loadApps(Context context) {
         PackageManager packages = context.getPackageManager();
         Set<String> locked = AppLockSettings.getLockedApps(context);
@@ -110,11 +143,10 @@ public class AppSelectionActivity extends SecureActivity {
         List<AppInfo> apps = new ArrayList<>();
         Intent launcher = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
         for (ResolveInfo info : packages.queryIntentActivities(launcher, 0)) {
-            String packageName = info.activityInfo.packageName;
-            if (seen.add(packageName)) {
-                apps.add(new AppInfo(info.activityInfo.applicationInfo.loadLabel(packages).toString(),
-                        packageName, info.activityInfo.applicationInfo.loadIcon(packages),
-                        locked.contains(packageName)));
+            ApplicationInfo app = info.activityInfo.applicationInfo;
+            if (seen.add(app.packageName)) {
+                apps.add(new AppInfo(app.loadLabel(packages).toString(), app,
+                        locked.contains(app.packageName)));
             }
         }
         Collator collator = Collator.getInstance();
@@ -122,69 +154,81 @@ public class AppSelectionActivity extends SecureActivity {
         return apps;
     }
 
-    private static final class AppAdapter extends RecyclerView.Adapter<AppAdapter.Row> {
-        private List<AppInfo> all = new ArrayList<>();
-        private List<AppInfo> shown = new ArrayList<>();
-
-        static final class Row extends RecyclerView.ViewHolder {
-            final ImageView icon;
-            final TextView name;
-            final MaterialSwitch locked;
-            final View relock;
-
-            Row(View view) {
-                super(view);
-                icon = view.findViewById(R.id.appIcon);
-                name = view.findViewById(R.id.appName);
-                locked = view.findViewById(R.id.appSwitch);
-                relock = view.findViewById(R.id.appRelock);
-            }
+    private static final class SameApp extends DiffUtil.ItemCallback<AppInfo> {
+        @Override
+        public boolean areItemsTheSame(@NonNull AppInfo a, @NonNull AppInfo b) {
+            return a == b;
         }
 
-        @android.annotation.SuppressLint("NotifyDataSetChanged") // The whole list changes.
-        void filter(String query) {
-            String wanted = query.trim().toLowerCase(Locale.getDefault());
-            shown = new ArrayList<>();
-            for (AppInfo app : all) {
-                if (app.name.toLowerCase(Locale.getDefault()).contains(wanted)) {
-                    shown.add(app);
-                }
+        @Override
+        public boolean areContentsTheSame(@NonNull AppInfo a, @NonNull AppInfo b) {
+            return true; // Filtering never changes an app, only which ones are listed.
+        }
+    }
+
+    private final class Row extends RecyclerView.ViewHolder {
+        private final ImageView icon;
+        private final TextView name;
+        private final MaterialSwitch locked;
+        private final View relock;
+        private AppInfo app;
+
+        Row(View view) {
+            super(view);
+            icon = view.findViewById(R.id.appIcon);
+            name = view.findViewById(R.id.appName);
+            locked = view.findViewById(R.id.appSwitch);
+            relock = view.findViewById(R.id.appRelock);
+            view.setOnClickListener(v -> locked.toggle());
+            locked.setOnCheckedChangeListener((button, checked) -> setLocked(checked));
+            relock.setOnClickListener(v -> chooseRelock());
+        }
+
+        void bind(AppInfo next) {
+            app = next;
+            icons.show(icon, next.source);
+            name.setText(next.name);
+            locked.setContentDescription(next.name);
+            locked.setChecked(next.locked);
+            // Without this, rows play the switch animation while they scroll into view.
+            locked.jumpDrawablesToCurrentState();
+            relock.setVisibility(next.locked ? View.VISIBLE : View.GONE);
+        }
+
+        private void setLocked(boolean checked) {
+            if (app.locked == checked) {
+                return; // Only showing another app in this row.
             }
-            notifyDataSetChanged();
+            app.locked = checked;
+            AppLockSettings.setAppLocked(AppSelectionActivity.this, app.packageName, checked);
+            relock.setVisibility(checked ? View.VISIBLE : View.GONE);
+            showLockedCount();
+        }
+
+        private void chooseRelock() {
+            Context context = AppSelectionActivity.this;
+            String packageName = app.packageName;
+            RelockChoice.show(context, app.name, true,
+                    AppLockSettings.getRelockByApp(context).get(packageName),
+                    timeoutMs -> AppLockSettings.setRelockForApp(context, packageName, timeoutMs));
+        }
+    }
+
+    private final class AppAdapter extends ListAdapter<AppInfo, Row> {
+
+        AppAdapter() {
+            super(new SameApp());
         }
 
         @NonNull
         @Override
         public Row onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-            return new Row(LayoutInflater.from(parent.getContext()).inflate(R.layout.item_app, parent, false));
+            return new Row(getLayoutInflater().inflate(R.layout.item_app, parent, false));
         }
 
         @Override
         public void onBindViewHolder(@NonNull Row row, int position) {
-            AppInfo app = shown.get(position);
-            row.icon.setImageDrawable(app.icon);
-            row.name.setText(app.name);
-            row.locked.setOnCheckedChangeListener(null);
-            row.locked.setChecked(app.locked);
-            row.locked.setContentDescription(app.name);
-            row.locked.setOnCheckedChangeListener((button, checked) -> {
-                app.locked = checked;
-                AppLockSettings.setAppLocked(button.getContext(), app.packageName, checked);
-                row.relock.setVisibility(checked ? View.VISIBLE : View.GONE);
-            });
-            row.relock.setVisibility(app.locked ? View.VISIBLE : View.GONE);
-            row.relock.setOnClickListener(v -> {
-                Context context = v.getContext();
-                RelockChoice.show(context, app.name, true,
-                        AppLockSettings.getRelockByApp(context).get(app.packageName),
-                        timeoutMs -> AppLockSettings.setRelockForApp(context, app.packageName, timeoutMs));
-            });
-            row.itemView.setOnClickListener(v -> row.locked.toggle());
-        }
-
-        @Override
-        public int getItemCount() {
-            return shown.size();
+            row.bind(getItem(position));
         }
     }
 }

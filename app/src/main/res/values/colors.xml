@@ -15,4 +15,14 @@
     <color name="orange_on_primary">#FFFFFF</color>
     <color name="orange_primary_container">#FFDCC2</color>
     <color name="orange_on_primary_container">#2E1500</color>
+    <color name="background">#F5F7F6</color>
+    <color name="surface_lowest">#FFFFFF</color>
+    <color name="surface_low">#FFFFFF</color>
+    <color name="surface_container">#ECF0EE</color>
+    <color name="surface_high">#E6EAE8</color>
+    <color name="surface_highest">#E0E5E3</color>
+    <color name="on_surface">#171D1B</color>
+    <color name="on_surface_variant">#434A48</color>
+    <color name="outline">#727977</color>
+    <color name="outline_variant">#C3CAC7</color>
 </resources>

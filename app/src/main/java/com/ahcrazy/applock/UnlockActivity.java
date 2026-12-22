@@ -9,8 +9,10 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Log;
+import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.WindowManager;
+import android.view.animation.OvershootInterpolator;
 import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -19,6 +21,7 @@ import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.biometric.BiometricManager;
 import androidx.biometric.BiometricPrompt;
 import androidx.core.content.ContextCompat;
@@ -50,6 +53,7 @@ public class UnlockActivity extends BaseActivity {
 
     private boolean authenticated = false;
     private boolean promptActive = false;
+    private boolean openingKey = false;
     private boolean verifying = false;
     private boolean fingerprintsChanged = false;
     private String lockedPackage = null;
@@ -57,7 +61,7 @@ public class UnlockActivity extends BaseActivity {
     private ImageView lockedAppIcon;
     private TextView lockedAppName;
     private TextView statusText;
-    private TextView pinDotsText;
+    private PinDotsView pinDots;
     private LinearLayout pinSection;
     private Button btnUnlock;
     private Button btnGoHome;
@@ -85,7 +89,7 @@ public class UnlockActivity extends BaseActivity {
         lockedAppIcon = findViewById(R.id.lockedAppIcon);
         lockedAppName = findViewById(R.id.lockedAppName);
         statusText = findViewById(R.id.unlockStatusText);
-        pinDotsText = findViewById(R.id.pinDotsText);
+        pinDots = findViewById(R.id.pinDots);
         pinSection = findViewById(R.id.pinSection);
         btnUnlock = findViewById(R.id.btnUnlock);
         btnGoHome = findViewById(R.id.btnGoHome);
@@ -127,6 +131,12 @@ public class UnlockActivity extends BaseActivity {
         btnKeyConfirm.setOnClickListener(v -> onConfirmPin());
 
         handleIntent(getIntent());
+        // Only the header moves: the keypad is there and usable from the first frame.
+        View badge = findViewById(R.id.lockedAppBadge);
+        badge.setScaleX(0.8f);
+        badge.setScaleY(0.8f);
+        badge.animate().scaleX(1f).scaleY(1f).setDuration(220L)
+                .setInterpolator(new OvershootInterpolator());
     }
 
     @Override
@@ -150,15 +160,10 @@ public class UnlockActivity extends BaseActivity {
         setupPinKeypad();
         updatePinDots();
         stopCooldownTicker();
-        setKeypadEnabled(!verifying);
+        setKeypadEnabled(true);
 
         boolean hasPin = AppLockSettings.hasPin(this);
         fingerprintsChanged = false;
-        BiometricKey key = hasPin && systemAuthenticators(true) != 0 ? BiometricKey.open() : null;
-        if (key != null && key.state == BiometricKey.State.INVALIDATED) {
-            fingerprintsChanged = true;
-            statusText.setText(R.string.unlock_fingerprints_changed);
-        }
         int authenticators = systemAuthenticators(hasPin);
         boolean pattern = hasPin && AppLockSettings.isPattern(this);
         pinSection.setVisibility(hasPin && !pattern ? View.VISIBLE : View.GONE);
@@ -227,12 +232,15 @@ public class UnlockActivity extends BaseActivity {
             final String digitStr = String.valueOf(digits.get(i));
             Button btn = digitButtons[i];
             btn.setText(digitStr);
-            btn.setOnClickListener(v -> onDigitPressed(digitStr));
+            btn.setOnClickListener(v -> {
+                v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                onDigitPressed(digitStr);
+            });
         }
     }
 
     private void onDigitPressed(String digit) {
-        if (enteredPin.length() < PinHasher.MAX_LENGTH) {
+        if (!verifying && enteredPin.length() < PinHasher.MAX_LENGTH) {
             enteredPin.append(digit);
             statusText.setText("");
             updatePinDots();
@@ -240,7 +248,7 @@ public class UnlockActivity extends BaseActivity {
     }
 
     private void onDeleteDigit() {
-        if (enteredPin.length() > 0) {
+        if (!verifying && enteredPin.length() > 0) {
             enteredPin.deleteCharAt(enteredPin.length() - 1);
             updatePinDots();
         }
@@ -252,10 +260,13 @@ public class UnlockActivity extends BaseActivity {
         }
         String candidate = enteredPin.toString();
         String packageAtEntry = lockedPackage;
+        // Input is ignored meanwhile, but nothing turns grey: the check takes only a moment.
         verifying = true;
-        setKeypadEnabled(false);
+        pinDots.setAlpha(0.5f);
+        patternView.setEnabled(false);
         CredentialVerifier.verifyPin(this, candidate, packageAtEntry, result -> {
             verifying = false;
+            pinDots.setAlpha(1f);
             if (isFinishing() || isDestroyed() || !Objects.equals(packageAtEntry, lockedPackage)) {
                 setKeypadEnabled(true);
                 return;
@@ -267,6 +278,9 @@ public class UnlockActivity extends BaseActivity {
             }
             enteredPin.setLength(0);
             updatePinDots();
+            pinDots.shake();
+            pinDots.performHapticFeedback(Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                    ? HapticFeedbackConstants.REJECT : HapticFeedbackConstants.LONG_PRESS);
             if (result.status == CredentialVerifier.Status.COOLDOWN) {
                 startCooldownTicker();
             } else {
@@ -277,15 +291,11 @@ public class UnlockActivity extends BaseActivity {
     }
 
     private void updatePinDots() {
-        StringBuilder dots = new StringBuilder();
-        for (int i = 0; i < enteredPin.length(); i++) {
-            dots.append('●');
-        }
         if (enteredPin.length() == 0) {
             patternView.clear();
         }
-        pinDotsText.setText(dots.toString());
-        pinDotsText.setContentDescription(getString(R.string.pin_length_desc, enteredPin.length()));
+        pinDots.setCount(enteredPin.length());
+        pinDots.setContentDescription(getString(R.string.pin_length_desc, enteredPin.length()));
     }
 
     private void setKeypadEnabled(boolean enabled) {
@@ -294,7 +304,7 @@ public class UnlockActivity extends BaseActivity {
         }
         btnKeyDelete.setEnabled(enabled);
         btnKeyConfirm.setEnabled(enabled);
-        patternView.setEnabled(enabled);
+        patternView.setEnabled(enabled && !verifying);
         patternView.setAlpha(enabled ? 1f : 0.4f);
     }
 
@@ -347,11 +357,35 @@ public class UnlockActivity extends BaseActivity {
     private void showSystemPrompt() {
         boolean hasPin = AppLockSettings.hasPin(this);
         int authenticators = systemAuthenticators(hasPin);
-        if (promptActive || authenticators == 0) {
+        if (promptActive || openingKey || authenticators == 0) {
             return;
         }
-        // Without a PIN there is no way to confirm changed fingerprints, so no key is used.
-        BiometricKey key = hasPin ? BiometricKey.open() : null;
+        if (!hasPin) {
+            // There would be no way to confirm changed fingerprints, so no key is used.
+            showSystemPrompt(false, authenticators, null);
+            return;
+        }
+        // The Keystore can take a while; the lock screen is drawn and usable in the meantime.
+        openingKey = true;
+        CredentialVerifier.EXECUTOR.execute(() -> {
+            BiometricKey key = BiometricKey.open();
+            runOnUiThread(() -> {
+                openingKey = false;
+                if (isFinishing() || isDestroyed() || authenticated) {
+                    return;
+                }
+                if (key.state == BiometricKey.State.INVALIDATED) {
+                    fingerprintsChanged = true;
+                    btnUnlock.setVisibility(View.GONE);
+                    statusText.setText(R.string.unlock_fingerprints_changed);
+                    return;
+                }
+                showSystemPrompt(true, authenticators, key);
+            });
+        });
+    }
+
+    private void showSystemPrompt(boolean hasPin, int authenticators, @Nullable BiometricKey key) {
         boolean pattern = hasPin && AppLockSettings.isPattern(this);
         promptActive = true;
         BiometricPrompt prompt = new BiometricPrompt(this, ContextCompat.getMainExecutor(this),

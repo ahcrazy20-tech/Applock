@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.ActivityInfo;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.accessibility.AccessibilityEvent;
 
 import androidx.test.core.app.ApplicationProvider;
@@ -20,6 +21,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowApplication;
+import org.robolectric.shadows.ShadowLooper;
 
 import java.time.Duration;
 
@@ -140,6 +142,27 @@ public class AccessibilityEngineTest {
         assertFalse(without.protects("com.android.settings", context.getPackageName()));
         AppLockSettings.setPin(context, "2580");
         assertTrue(LockRules.load(context).protects("com.android.settings", context.getPackageName()));
+    }
+
+    @Test
+    public void pollingRunsOnlyWithoutTheAccessibilityEngine() {
+        AppLockService monitor = Robolectric.buildService(AppLockService.class).create().get();
+        ShadowLooper worker = Shadows.shadowOf(monitor.worker.getLooper());
+        try {
+            worker.idle();
+            assertTrue("no polling while app switches are reported",
+                    worker.getNextScheduledTaskTime().minus(now()).toMillis() > 30_000L);
+            service.onDestroy();
+            worker.idle();
+            assertTrue("polling takes over at once",
+                    worker.getNextScheduledTaskTime().minus(now()).toMillis() <= 500L);
+        } finally {
+            monitor.onDestroy();
+        }
+    }
+
+    private static Duration now() {
+        return Duration.ofMillis(SystemClock.uptimeMillis());
     }
 
     @Test

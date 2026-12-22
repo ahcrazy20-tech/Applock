@@ -8,6 +8,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.PowerManager;
 import android.provider.Settings;
+import android.transition.TransitionManager;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -20,6 +21,8 @@ import androidx.core.content.ContextCompat;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 
 /** Shows whether protection really works and walks the owner through what is still missing. */
@@ -28,6 +31,23 @@ public class MainActivity extends BaseActivity {
     static final String EXTRA_CHECK_UPDATES = "check_updates";
 
     private ViewGroup steps;
+    /** Titles of the steps on screen, so coming back does not rebuild an unchanged list. */
+    private final List<Integer> shownSteps = new ArrayList<>();
+    private final List<Step> wantedSteps = new ArrayList<>();
+
+    private static final class Step {
+        final int title;
+        final int description;
+        final boolean optional;
+        final Runnable action;
+
+        Step(int title, int description, boolean optional, Runnable action) {
+            this.title = title;
+            this.description = description;
+            this.optional = optional;
+            this.action = action;
+        }
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -85,6 +105,8 @@ public class MainActivity extends BaseActivity {
             detail.setText(getString(R.string.status_on_detail, lockedCount));
         }
         findViewById(R.id.statusIcon).setActivated(ready && !off);
+        ((TextView) findViewById(R.id.selectAppsDetail)).setText(
+                getString(R.string.status_on_detail, lockedCount));
         Button toggle = findViewById(R.id.btnToggle);
         toggle.setText(off ? R.string.turn_on : R.string.turn_off);
         toggle.setVisibility(ready || off ? View.VISIBLE : View.GONE);
@@ -92,11 +114,12 @@ public class MainActivity extends BaseActivity {
                 AppLockSettings.hasPin(this) ? View.VISIBLE : View.GONE);
         findViewById(R.id.btnSettings).setVisibility(
                 AppLockSettings.hasPin(this) ? View.VISIBLE : View.GONE);
-        showSteps(problems, lockedCount);
+        wantedSteps.clear();
+        collectSteps(problems, lockedCount);
+        showSteps();
     }
 
-    private void showSteps(Set<ProtectionHealth.Problem> problems, int lockedCount) {
-        steps.removeAllViews();
+    private void collectSteps(Set<ProtectionHealth.Problem> problems, int lockedCount) {
         if (problems.contains(ProtectionHealth.Problem.NO_PIN)) {
             // Everything else needs the PIN, so it is the only step until it exists.
             addStep(R.string.step_pin_title, R.string.step_pin_desc, false,
@@ -136,12 +159,31 @@ public class MainActivity extends BaseActivity {
     }
 
     private void addStep(int title, int description, boolean optional, Runnable action) {
-        View row = LayoutInflater.from(this).inflate(R.layout.item_step, steps, false);
-        ((TextView) row.findViewById(R.id.stepTitle)).setText(title);
-        ((TextView) row.findViewById(R.id.stepDescription)).setText(description);
-        row.findViewById(R.id.stepOptional).setVisibility(optional ? View.VISIBLE : View.GONE);
-        row.findViewById(R.id.stepAction).setOnClickListener(v -> action.run());
-        steps.addView(row);
+        wantedSteps.add(new Step(title, description, optional, action));
+    }
+
+    private void showSteps() {
+        List<Integer> titles = new ArrayList<>();
+        for (Step step : wantedSteps) {
+            titles.add(step.title);
+        }
+        if (titles.equals(shownSteps)) {
+            return;
+        }
+        if (!shownSteps.isEmpty()) {
+            TransitionManager.beginDelayedTransition((ViewGroup) steps.getParent());
+        }
+        shownSteps.clear();
+        shownSteps.addAll(titles);
+        steps.removeAllViews();
+        for (Step step : wantedSteps) {
+            View row = LayoutInflater.from(this).inflate(R.layout.item_step, steps, false);
+            ((TextView) row.findViewById(R.id.stepTitle)).setText(step.title);
+            ((TextView) row.findViewById(R.id.stepDescription)).setText(step.description);
+            row.findViewById(R.id.stepOptional).setVisibility(step.optional ? View.VISIBLE : View.GONE);
+            row.findViewById(R.id.stepAction).setOnClickListener(v -> step.action.run());
+            steps.addView(row);
+        }
     }
 
     /** Google Play and plain fairness both require this explanation before the switch. */

@@ -10,8 +10,8 @@ android {
         applicationId "com.ahcrazy.applock"
         minSdk 26
         targetSdk 36
-        versionCode 5
-        versionName "3.0.1"
+        versionCode 6
+        versionName "3.1"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -64,6 +64,8 @@ dependencies {
     implementation 'androidx.biometric:biometric:1.1.0'
     implementation 'androidx.security:security-crypto:1.1.0'
     implementation 'androidx.core:core:1.16.0'
+    // Installs the startup profile (baseline-prof.txt) on phones that did not get AppLock from Google Play.
+    implementation 'androidx.profileinstaller:profileinstaller:1.4.1'
 
     androidTestImplementation 'androidx.test:runner:1.6.2'
     androidTestImplementation 'androidx.test.ext:junit:1.2.1'

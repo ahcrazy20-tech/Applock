@@ -159,6 +159,11 @@ public class RecentsCoverTest {
         automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME);
         SystemClock.sleep(3000);
         assertTrue("nothing is covered at home", RecentsGuard.shown.isEmpty());
+        int looks = RecentsGuard.totalLooks;
+        SystemClock.sleep(5000);
+        looks = RecentsGuard.totalLooks - looks;
+        Log.i(TAG, "Looks in 5 s at home: " + looks);
+        assertTrue("home is searched all the time: " + looks, looks < 40);
         automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_RECENTS);
         waitFor("cover from home", this::lockedCovered);
         assertCoverIsOnScreen("from-home");
@@ -185,6 +190,19 @@ public class RecentsCoverTest {
         }
         automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME);
         waitFor("cover gone at home", () -> RecentsGuard.shown.isEmpty());
+    }
+
+    @Test
+    public void lockScreenComesUpOverALockedApp() throws Exception {
+        AppLockSettings.setPin(context, "2580");
+        automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME);
+        SystemClock.sleep(3000);
+        LockStateManager.getInstance().onScreenOff();
+        long start = SystemClock.uptimeMillis();
+        launch(LOCKED);
+        waitFor("lock screen", LockStateManager.getInstance()::isLockScreenVisible);
+        Log.i(TAG, "Lock screen after ms: " + (SystemClock.uptimeMillis() - start));
+        AppLockSettings.prefs(context).edit().remove("pin_record").commit();
     }
 
     /** Leaves the screen and its view tree in the log, to see how a launcher is built. */

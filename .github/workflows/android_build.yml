@@ -44,7 +44,10 @@ jobs:
 
     # Unsigned; proves that the minified release variant still builds.
     - name: Build release APK
-      run: gradle :app:assembleRelease --stacktrace
+      run: |
+        gradle :app:assembleRelease --stacktrace
+        # The startup profile must survive minification.
+        unzip -l app/build/outputs/apk/release/app-release-unsigned.apk | grep assets/dexopt/baseline.prof
 
   # Publishes the signed APK that the in-app updater downloads. Runs once per versionName:
   # bump versionCode and versionName in app/build.gradle to publish an update.

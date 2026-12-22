@@ -65,10 +65,18 @@ final class LockRules {
         private volatile LockRules current;
 
         Watcher(Context context) {
+            this(context, () -> { });
+        }
+
+        /** @param onChange runs after the rules changed */
+        Watcher(Context context, Runnable onChange) {
             this.context = context.getApplicationContext();
             current = load(this.context);
             // Kept in a field: SharedPreferences only holds listeners weakly.
-            listener = (prefs, key) -> current = load(this.context);
+            listener = (prefs, key) -> {
+                current = load(this.context);
+                onChange.run();
+            };
             AppLockSettings.prefs(this.context).registerOnSharedPreferenceChangeListener(listener);
         }
 
