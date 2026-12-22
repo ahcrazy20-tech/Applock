@@ -15,6 +15,7 @@ import android.graphics.Rect;
 import android.os.Looper;
 import android.view.View;
 
+import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.core.app.ApplicationProvider;
 
 import org.junit.After;
@@ -39,6 +40,7 @@ import java.util.Locale;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 
 /** Opens every screen in both languages and themes; images go to build/screens for review. */
 @RunWith(ParameterizedRobolectricTestRunner.class)
@@ -72,7 +74,7 @@ public class ScreensTest {
         AdminSession.end();
     }
 
-    private void open(Class<? extends Activity> screen, String name) throws Exception {
+    private Activity open(Class<? extends Activity> screen, String name) throws Exception {
         Intent intent = new Intent(context, screen)
                 .putExtra(UnlockActivity.EXTRA_LOCKED_PACKAGE, "com.example.chat");
         Activity activity = Robolectric.buildActivity(screen, intent).setup().get();
@@ -83,6 +85,7 @@ public class ScreensTest {
             Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100));
         }
         save(activity.getWindow().getDecorView(), name);
+        return activity;
     }
 
     private void save(View view, String name) throws Exception {
@@ -177,7 +180,9 @@ public class ScreensTest {
         open(SettingsActivity.class, "settings");
         AdminSession.grant();
         AppLockSettings.setAppLocked(context, "com.example.chat", true);
-        open(AppSelectionActivity.class, "apps");
+        RecyclerView list = open(AppSelectionActivity.class, "apps").findViewById(R.id.appList);
+        assertNotEquals("rows", 0, list.getChildCount());
+        assertEquals("list is visible", 1f, list.getAlpha(), 0f);
         ShadowSettings.setCanDrawOverlays(true);
         Shadows.shadowOf(context.getSystemService(AppOpsManager.class)).setMode(
                 AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(),

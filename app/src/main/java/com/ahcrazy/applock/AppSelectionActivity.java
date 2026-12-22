@@ -124,7 +124,9 @@ public class AppSelectionActivity extends SecureActivity {
         adapter.submitList(matches, () -> {
             list.scrollToPosition(0);
             if (first) {
-                list.scheduleLayoutAnimation();
+                list.setAlpha(0f);
+                list.setTranslationY(24 * getResources().getDisplayMetrics().density);
+                list.animate().alpha(1f).translationY(0f).setDuration(220L);
             }
         });
         emptyText.setVisibility(matches.isEmpty() ? View.VISIBLE : View.GONE);
