@@ -1,4 +1,7 @@
 <resources>
+    <!-- Parent of the Accent.* overlays. -->
+    <style name="Accent" parent="" />
+
     <style name="Theme.Applock" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/primary</item>
         <item name="colorOnPrimary">@color/on_primary</item>
@@ -8,6 +11,42 @@
         <item name="colorOnSecondary">@color/on_primary</item>
         <item name="colorSecondaryContainer">@color/primary_container</item>
         <item name="colorOnSecondaryContainer">@color/on_primary_container</item>
+    </style>
+
+    <!-- Applied over the theme by BaseActivity. Green is the theme itself. -->
+    <style name="Accent.Green" parent="" />
+
+    <style name="Accent.Blue" parent="">
+        <item name="colorPrimary">@color/blue_primary</item>
+        <item name="colorOnPrimary">@color/blue_on_primary</item>
+        <item name="colorPrimaryContainer">@color/blue_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/blue_on_primary_container</item>
+        <item name="colorSecondary">@color/blue_primary</item>
+        <item name="colorOnSecondary">@color/blue_on_primary</item>
+        <item name="colorSecondaryContainer">@color/blue_primary_container</item>
+        <item name="colorOnSecondaryContainer">@color/blue_on_primary_container</item>
+    </style>
+
+    <style name="Accent.Purple" parent="">
+        <item name="colorPrimary">@color/purple_primary</item>
+        <item name="colorOnPrimary">@color/purple_on_primary</item>
+        <item name="colorPrimaryContainer">@color/purple_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/purple_on_primary_container</item>
+        <item name="colorSecondary">@color/purple_primary</item>
+        <item name="colorOnSecondary">@color/purple_on_primary</item>
+        <item name="colorSecondaryContainer">@color/purple_primary_container</item>
+        <item name="colorOnSecondaryContainer">@color/purple_on_primary_container</item>
+    </style>
+
+    <style name="Accent.Orange" parent="">
+        <item name="colorPrimary">@color/orange_primary</item>
+        <item name="colorOnPrimary">@color/orange_on_primary</item>
+        <item name="colorPrimaryContainer">@color/orange_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/orange_on_primary_container</item>
+        <item name="colorSecondary">@color/orange_primary</item>
+        <item name="colorOnSecondary">@color/orange_on_primary</item>
+        <item name="colorSecondaryContainer">@color/orange_primary_container</item>
+        <item name="colorOnSecondaryContainer">@color/orange_on_primary_container</item>
     </style>
 
     <style name="Widget.Applock.Key" parent="Widget.Material3.Button.TonalButton">

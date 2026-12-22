@@ -15,6 +15,16 @@
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
 
+    <uses-permission android:name="android.permission.CAMERA" />
+
+    <!-- Only for the optional photo after repeated wrong PINs. -->
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera.front"
+        android:required="false" />
+
     <application
         android:name=".AppLockApp"
         android:allowBackup="false"
@@ -41,6 +51,10 @@
 
         <activity
             android:name=".SettingsActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".AttemptsActivity"
             android:exported="false" />
 
         <activity
@@ -86,6 +100,16 @@
                 android:resource="@xml/accessibility_service_config" />
         </service>
 
+        <service
+            android:name=".NotificationHider"
+            android:exported="true"
+            android:label="@string/settings_hide_notifications"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
         <receiver
             android:name=".AppLockDeviceAdminReceiver"
             android:description="@string/device_admin_description"
@@ -112,6 +136,11 @@
 
         <receiver
             android:name=".HealthReceiver"
+            android:exported="false" />
+
+        <!-- Handles the "Lock" button of its own notification; installs reach it through AppLockService. -->
+        <receiver
+            android:name=".NewAppReceiver"
             android:exported="false" />
 
         <provider

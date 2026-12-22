@@ -50,6 +50,7 @@ public class AttemptsActivity extends SecureActivity {
             ImageView photo = row.findViewById(R.id.attemptPhoto);
             Bitmap thumbnail = load(entry, THUMBNAIL_SAMPLE);
             if (thumbnail != null) {
+                photo.setVisibility(View.VISIBLE);
                 photo.setImageBitmap(thumbnail);
                 photo.setContentDescription(getString(R.string.attempt_photo));
                 photo.setOnClickListener(v -> showPhoto(entry));

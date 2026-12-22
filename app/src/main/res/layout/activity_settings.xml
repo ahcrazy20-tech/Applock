@@ -44,28 +44,13 @@
                 style="@style/Widget.Applock.Hint"
                 android:text="@string/settings_shuffle_desc" />
 
-            <LinearLayout
+            <include
                 android:id="@+id/relockRow"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:minHeight="56dp"
-                android:orientation="vertical"
-                android:gravity="center_vertical"
-                android:background="?attr/selectableItemBackground">
+                layout="@layout/item_setting" />
 
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:textAppearance="?attr/textAppearanceBodyLarge"
-                    android:text="@string/settings_relock" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:id="@+id/relockValue"
-                    android:textAppearance="?attr/textAppearanceBodyMedium"
-                    android:textColor="?attr/colorOnSurfaceVariant" />
-            </LinearLayout>
+            <include
+                android:id="@+id/scheduleRow"
+                layout="@layout/item_setting" />
 
             <TextView
                 style="@style/Widget.Applock.Section"
@@ -97,6 +82,54 @@
             <TextView
                 style="@style/Widget.Applock.Hint"
                 android:text="@string/settings_admin_desc" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/newAppSwitch"
+                style="@style/Widget.Applock.Switch"
+                android:text="@string/settings_new_app" />
+
+            <TextView
+                style="@style/Widget.Applock.Hint"
+                android:text="@string/settings_new_app_desc" />
+
+            <TextView
+                style="@style/Widget.Applock.Section"
+                android:text="@string/section_privacy" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/hideNotificationsSwitch"
+                style="@style/Widget.Applock.Switch"
+                android:text="@string/settings_hide_notifications" />
+
+            <TextView
+                style="@style/Widget.Applock.Hint"
+                android:text="@string/settings_hide_notifications_desc" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/photoSwitch"
+                style="@style/Widget.Applock.Switch"
+                android:text="@string/settings_photo" />
+
+            <TextView
+                android:id="@+id/photoHint"
+                style="@style/Widget.Applock.Hint"
+                android:text="@string/settings_photo_desc" />
+
+            <include
+                android:id="@+id/attemptsRow"
+                layout="@layout/item_setting" />
+
+            <TextView
+                style="@style/Widget.Applock.Section"
+                android:text="@string/section_look" />
+
+            <include
+                android:id="@+id/nightRow"
+                layout="@layout/item_setting" />
+
+            <include
+                android:id="@+id/accentRow"
+                layout="@layout/item_setting" />
 
             <TextView
                 style="@style/Widget.Applock.Section"

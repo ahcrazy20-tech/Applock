@@ -131,4 +131,52 @@
     <string name="digit_7" translatable="false">7</string>
     <string name="digit_8" translatable="false">8</string>
     <string name="digit_9" translatable="false">9</string>
+    <string name="unlock_subtitle_pattern">Confirm your fingerprint or draw your pattern to continue</string>
+    <string name="enter_pattern">Draw your AppLock pattern</string>
+    <string name="forgot_pattern">Forgot pattern?</string>
+    <string name="pattern_desc">Pattern pad, 3 by 3 dots</string>
+    <string name="use_pattern">Use a pattern instead</string>
+    <string name="use_pin">Use a PIN instead</string>
+    <string name="pattern_setup_title">Draw your AppLock pattern</string>
+    <string name="pattern_setup_hint">Connect at least 4 dots. A PIN is harder to guess, and easier to use with a screen reader.</string>
+    <string name="pattern_repeat">Draw the same pattern again</string>
+    <string name="pattern_too_short">Connect at least 4 dots</string>
+    <string name="pattern_mismatch">The two patterns are different. Start again.</string>
+    <string name="channel_hidden">Hidden notifications</string>
+    <string name="channel_new_apps">New apps</string>
+    <string name="hidden_notification">New notification. Unlock to read it.</string>
+    <string name="new_app_title">Lock %1$s?</string>
+    <string name="new_app_text">You just installed this app.</string>
+    <string name="new_app_lock">Lock</string>
+    <string name="attempts_title">Failed attempts</string>
+    <string name="attempts_desc">See when somebody entered a wrong PIN</string>
+    <string name="attempts_none">No failed attempts</string>
+    <string name="attempts_clear">Clear the list</string>
+    <string name="attempt_photo">Photo taken at this attempt</string>
+    <string name="section_privacy">Privacy</string>
+    <string name="section_look">Appearance</string>
+    <string name="settings_new_app">Ask about new apps</string>
+    <string name="settings_new_app_desc">Offers to lock an app right after you install it.</string>
+    <string name="settings_hide_notifications">Hide notifications of locked apps</string>
+    <string name="settings_hide_notifications_desc">Shows only the app name until you unlock it. Android asks you to allow notification access.</string>
+    <string name="settings_photo">Photo after wrong PINs</string>
+    <string name="settings_photo_desc">Takes a front camera photo on the 2nd and 5th wrong try. It stays on this phone.</string>
+    <string name="camera_denied">Without camera access no photo can be taken. You can allow it in App info.</string>
+    <string name="settings_schedule">Locking hours</string>
+    <string name="schedule_always">All day</string>
+    <string name="schedule_custom">Only at set hours</string>
+    <string name="schedule_hours">From %1$s until %2$s</string>
+    <string name="schedule_from">Lock from</string>
+    <string name="schedule_until">Lock until</string>
+    <string name="relock_general">Same as the general setting</string>
+    <string name="app_relock_desc">When to lock this app again</string>
+    <string name="settings_night">Light or dark</string>
+    <string name="night_system">Same as the phone</string>
+    <string name="night_light">Light</string>
+    <string name="night_dark">Dark</string>
+    <string name="settings_accent">Colour</string>
+    <string name="accent_green">Green</string>
+    <string name="accent_blue">Blue</string>
+    <string name="accent_purple">Purple</string>
+    <string name="accent_orange">Orange</string>
 </resources>

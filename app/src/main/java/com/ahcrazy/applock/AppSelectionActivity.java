@@ -130,12 +130,14 @@ public class AppSelectionActivity extends SecureActivity {
             final ImageView icon;
             final TextView name;
             final MaterialSwitch locked;
+            final View relock;
 
             Row(View view) {
                 super(view);
                 icon = view.findViewById(R.id.appIcon);
                 name = view.findViewById(R.id.appName);
                 locked = view.findViewById(R.id.appSwitch);
+                relock = view.findViewById(R.id.appRelock);
             }
         }
 
@@ -168,6 +170,14 @@ public class AppSelectionActivity extends SecureActivity {
             row.locked.setOnCheckedChangeListener((button, checked) -> {
                 app.locked = checked;
                 AppLockSettings.setAppLocked(button.getContext(), app.packageName, checked);
+                row.relock.setVisibility(checked ? View.VISIBLE : View.GONE);
+            });
+            row.relock.setVisibility(app.locked ? View.VISIBLE : View.GONE);
+            row.relock.setOnClickListener(v -> {
+                Context context = v.getContext();
+                RelockChoice.show(context, app.name, true,
+                        AppLockSettings.getRelockByApp(context).get(app.packageName),
+                        timeoutMs -> AppLockSettings.setRelockForApp(context, app.packageName, timeoutMs));
             });
             row.itemView.setOnClickListener(v -> row.locked.toggle());
         }

@@ -90,4 +90,17 @@ public class ScreensTest {
         AdminSession.grant();
         open(AppSelectionActivity.class, "apps");
     }
+
+    @Test
+    public void patternAttemptsAndColours() throws Exception {
+        AppLockSettings.setCredential(context, "12369", true);
+        AppLockSettings.setAccent(context, 2);
+        AttemptLog.clear(context);
+        AttemptLog.add(context, 1_766_400_000_000L, context.getPackageName());
+        open(UnlockActivity.class, "unlock-pattern");
+        AdminSession.grant();
+        open(PinSetupActivity.class, "pattern-setup");
+        AdminSession.grant();
+        open(AttemptsActivity.class, "attempts");
+    }
 }

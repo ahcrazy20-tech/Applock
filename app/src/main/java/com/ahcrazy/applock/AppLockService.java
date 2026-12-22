@@ -41,6 +41,7 @@ public class AppLockService extends Service {
     private LockRules.Watcher rules;
     private ForegroundDetector detector;
     private BroadcastReceiver screenReceiver;
+    private BroadcastReceiver newAppReceiver;
 
     static boolean isRunning() {
         return running;
@@ -73,6 +74,10 @@ public class AppLockService extends Service {
         filter.addAction(Intent.ACTION_SCREEN_ON);
         filter.addAction(Intent.ACTION_USER_PRESENT);
         ContextCompat.registerReceiver(this, screenReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED);
+        // Android delivers package broadcasts only to receivers registered while running.
+        newAppReceiver = new NewAppReceiver();
+        ContextCompat.registerReceiver(this, newAppReceiver, NewAppReceiver.installFilter(),
+                ContextCompat.RECEIVER_NOT_EXPORTED);
         schedule(0L);
     }
 
@@ -138,6 +143,7 @@ public class AppLockService extends Service {
         workerThread.quitSafely();
         rules.stop();
         unregisterReceiver(screenReceiver);
+        unregisterReceiver(newAppReceiver);
         super.onDestroy();
     }
 

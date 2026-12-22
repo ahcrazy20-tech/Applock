@@ -24,6 +24,14 @@
         android:importantForAccessibility="no"
         android:textAppearance="?attr/textAppearanceBodyLarge" />
 
+    <ImageButton
+        android:id="@+id/appRelock"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:src="@drawable/ic_timer"
+        android:contentDescription="@string/app_relock_desc" />
+
     <com.google.android.material.materialswitch.MaterialSwitch
         android:id="@+id/appSwitch"
         android:layout_width="wrap_content"

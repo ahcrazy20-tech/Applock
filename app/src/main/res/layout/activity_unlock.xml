@@ -156,6 +156,12 @@
                 </GridLayout>
                 </LinearLayout>
 
+                <com.ahcrazy.applock.PatternView
+                    android:id="@+id/patternView"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:visibility="gone" />
+
                 <Button
                     android:id="@+id/btnUnlock"
                     style="@style/Widget.Material3.Button.TonalButton"

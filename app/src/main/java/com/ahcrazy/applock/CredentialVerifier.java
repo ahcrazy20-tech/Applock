@@ -4,6 +4,8 @@ import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 
+import androidx.annotation.Nullable;
+
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -56,11 +58,16 @@ public final class CredentialVerifier {
     }
 
     public static void verifyPin(Context context, String pin, Callback callback) {
-        verify(context, pin, false, callback);
+        verifyPin(context, pin, null, callback);
+    }
+
+    /** {@code target} is the app being opened, for the attempt log. */
+    static void verifyPin(Context context, String pin, @Nullable String target, Callback callback) {
+        verify(context, pin, false, target, callback);
     }
 
     public static void verifyRecoveryCode(Context context, String code, Callback callback) {
-        verify(context, code, true, callback);
+        verify(context, code, true, null, callback);
     }
 
     /** Runs {@code work} on the credential thread and {@code done} on the main thread. */
@@ -71,12 +78,26 @@ public final class CredentialVerifier {
         });
     }
 
-    private static void verify(Context context, String secret, boolean recovery, Callback callback) {
+    private static void verify(Context context, String secret, boolean recovery,
+                               @Nullable String target, Callback callback) {
         Context app = context.getApplicationContext();
         EXECUTOR.execute(() -> {
             Result result = verifyBlocking(app, secret, recovery);
+            if (result.failures > 0) {
+                logFailure(app, target, result.failures);
+            }
             MAIN.post(() -> callback.onResult(result));
         });
+    }
+
+    private static void logFailure(Context context, String target, int failures) {
+        long now = System.currentTimeMillis();
+        AttemptLog.add(context, now, target);
+        // Not on the first one: the owner mistypes too.
+        if (AppLockSettings.isIntruderPhotoEnabled(context)
+                && (failures == 2 || failures == CooldownManager.MAX_FAILED_ATTEMPTS)) {
+            IntruderCamera.capture(context, now);
+        }
     }
 
     static synchronized Result verifyBlocking(Context context, String secret, boolean recovery) {

@@ -3,4 +3,16 @@
     <color name="on_primary">#FFFFFF</color>
     <color name="primary_container">#C9ECE4</color>
     <color name="on_primary_container">#00201B</color>
+    <color name="blue_primary">#2F5DA8</color>
+    <color name="blue_on_primary">#FFFFFF</color>
+    <color name="blue_primary_container">#D8E2FF</color>
+    <color name="blue_on_primary_container">#001A41</color>
+    <color name="purple_primary">#6B4EA2</color>
+    <color name="purple_on_primary">#FFFFFF</color>
+    <color name="purple_primary_container">#EBDDFF</color>
+    <color name="purple_on_primary_container">#250059</color>
+    <color name="orange_primary">#8F4C00</color>
+    <color name="orange_on_primary">#FFFFFF</color>
+    <color name="orange_primary_container">#FFDCC2</color>
+    <color name="orange_on_primary_container">#2E1500</color>
 </resources>

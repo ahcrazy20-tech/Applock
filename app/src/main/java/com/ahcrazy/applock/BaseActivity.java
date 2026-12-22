@@ -15,10 +15,22 @@ import androidx.core.view.WindowInsetsCompat;
 /** Draws edge to edge, keeps content clear of the system bars and wires the toolbar's back arrow. */
 abstract class BaseActivity extends AppCompatActivity {
 
+    private int accentStyle;
+
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
+        accentStyle = Appearance.accentStyle(this);
+        getTheme().applyStyle(accentStyle, true);
         EdgeToEdge.enable(this);
         super.onCreate(savedInstanceState);
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (accentStyle != Appearance.accentStyle(this)) {
+            recreate();
+        }
     }
 
     @Override

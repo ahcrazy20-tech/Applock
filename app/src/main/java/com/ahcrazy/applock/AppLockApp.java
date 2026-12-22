@@ -19,6 +19,7 @@ public class AppLockApp extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        Appearance.applyNightMode(this);
         registerActivityLifecycleCallbacks(new ActivityLifecycleCallbacks() {
             @Override
             public void onActivityStarted(@NonNull Activity activity) {

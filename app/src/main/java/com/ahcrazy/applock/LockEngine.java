@@ -22,8 +22,9 @@ final class LockEngine {
         LockStateManager state = LockStateManager.getInstance();
         long now = SystemClock.elapsedRealtime();
         String own = context.getPackageName();
-        if (state.shouldPromptLock(rules.lockedApps, packageName, own, rules.antiTamperEnabled,
-                now, rules.relockTimeoutMs)) {
+        long relockMs = rules.relockTimeoutMs(packageName);
+        if (state.shouldPromptLock(rules.lockedAppsNow(), packageName, own, rules.antiTamperEnabled,
+                now, relockMs)) {
             state.markPendingAuth(packageName, now);
             if (!LockScreenLauncher.launch(context, packageName)) {
                 state.cancelAuthentication(packageName);
@@ -31,7 +32,7 @@ final class LockEngine {
             return true;
         }
         return rules.protects(packageName, own)
-                && state.getState(packageName, now, rules.relockTimeoutMs) != LockStateManager.LockState.UNLOCKED;
+                && state.getState(packageName, now, relockMs) != LockStateManager.LockState.UNLOCKED;
     }
 
     /** The phone's own lock screen is showing, so nothing behind it can be used. */

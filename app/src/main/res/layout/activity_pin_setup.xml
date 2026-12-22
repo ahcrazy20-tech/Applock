@@ -33,6 +33,7 @@
                 android:orientation="vertical">
 
                 <TextView
+                    android:id="@+id/pinSetupHint"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/pin_setup_hint"
@@ -60,6 +61,13 @@
                     android:importantForAutofill="no"
                     android:minHeight="56dp" />
 
+                <com.ahcrazy.applock.PatternView
+                    android:id="@+id/newPattern"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_horizontal"
+                    android:visibility="gone" />
+
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -75,6 +83,13 @@
                     android:layout_height="wrap_content"
                     android:text="@string/settings_save_pin"
                     android:layout_marginTop="8dp" />
+
+                <Button
+                    android:id="@+id/btnSwitchType"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/use_pattern" />
             </LinearLayout>
 
             <LinearLayout

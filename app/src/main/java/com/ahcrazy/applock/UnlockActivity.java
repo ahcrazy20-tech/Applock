@@ -2,9 +2,7 @@ package com.ahcrazy.applock;
 
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
-import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -65,6 +63,7 @@ public class UnlockActivity extends BaseActivity {
     private Button btnGoHome;
     private Button btnForgotPin;
     private Button[] digitButtons;
+    private PatternView patternView;
     private View btnKeyDelete;
     private Button btnKeyConfirm;
 
@@ -93,6 +92,12 @@ public class UnlockActivity extends BaseActivity {
         btnForgotPin = findViewById(R.id.btnForgotPin);
         btnKeyDelete = findViewById(R.id.btnKeyDelete);
         btnKeyConfirm = findViewById(R.id.btnKeyConfirm);
+        patternView = findViewById(R.id.patternView);
+        patternView.setListener(digits -> {
+            enteredPin.setLength(0);
+            enteredPin.append(digits);
+            onConfirmPin();
+        });
 
         digitButtons = new Button[]{
                 findViewById(R.id.btnKey0),
@@ -155,7 +160,12 @@ public class UnlockActivity extends BaseActivity {
             statusText.setText(R.string.unlock_fingerprints_changed);
         }
         int authenticators = systemAuthenticators(hasPin);
-        pinSection.setVisibility(hasPin ? View.VISIBLE : View.GONE);
+        boolean pattern = hasPin && AppLockSettings.isPattern(this);
+        pinSection.setVisibility(hasPin && !pattern ? View.VISIBLE : View.GONE);
+        patternView.setVisibility(pattern ? View.VISIBLE : View.GONE);
+        ((TextView) findViewById(R.id.unlockSubtitle)).setText(
+                pattern ? R.string.unlock_subtitle_pattern : R.string.unlock_subtitle);
+        btnForgotPin.setText(pattern ? R.string.forgot_pattern : R.string.forgot_pin);
         btnForgotPin.setVisibility(hasPin ? View.VISIBLE : View.GONE);
         btnUnlock.setVisibility(authenticators != 0 ? View.VISIBLE : View.GONE);
 
@@ -197,15 +207,10 @@ public class UnlockActivity extends BaseActivity {
             lockedAppIcon.setImageResource(R.drawable.ic_lock);
             return;
         }
-        PackageManager pm = getPackageManager();
+        lockedAppName.setText(AppNames.label(this, lockedPackage));
         try {
-            ApplicationInfo info = pm.getApplicationInfo(lockedPackage, 0);
-            CharSequence label = pm.getApplicationLabel(info);
-            lockedAppName.setText(label);
-            Drawable icon = pm.getApplicationIcon(info);
-            lockedAppIcon.setImageDrawable(icon);
-        } catch (Exception ignored) {
-            lockedAppName.setText(lockedPackage);
+            lockedAppIcon.setImageDrawable(getPackageManager().getApplicationIcon(lockedPackage));
+        } catch (PackageManager.NameNotFoundException e) {
             lockedAppIcon.setImageResource(R.drawable.ic_lock);
         }
     }
@@ -249,7 +254,7 @@ public class UnlockActivity extends BaseActivity {
         String packageAtEntry = lockedPackage;
         verifying = true;
         setKeypadEnabled(false);
-        CredentialVerifier.verifyPin(this, candidate, result -> {
+        CredentialVerifier.verifyPin(this, candidate, packageAtEntry, result -> {
             verifying = false;
             if (isFinishing() || isDestroyed() || !Objects.equals(packageAtEntry, lockedPackage)) {
                 setKeypadEnabled(true);
@@ -276,6 +281,9 @@ public class UnlockActivity extends BaseActivity {
         for (int i = 0; i < enteredPin.length(); i++) {
             dots.append('●');
         }
+        if (enteredPin.length() == 0) {
+            patternView.clear();
+        }
         pinDotsText.setText(dots.toString());
         pinDotsText.setContentDescription(getString(R.string.pin_length_desc, enteredPin.length()));
     }
@@ -286,6 +294,8 @@ public class UnlockActivity extends BaseActivity {
         }
         btnKeyDelete.setEnabled(enabled);
         btnKeyConfirm.setEnabled(enabled);
+        patternView.setEnabled(enabled);
+        patternView.setAlpha(enabled ? 1f : 0.4f);
     }
 
     private void startCooldownTicker() {
@@ -342,6 +352,7 @@ public class UnlockActivity extends BaseActivity {
         }
         // Without a PIN there is no way to confirm changed fingerprints, so no key is used.
         BiometricKey key = hasPin ? BiometricKey.open() : null;
+        boolean pattern = hasPin && AppLockSettings.isPattern(this);
         promptActive = true;
         BiometricPrompt prompt = new BiometricPrompt(this, ContextCompat.getMainExecutor(this),
                 new BiometricPrompt.AuthenticationCallback() {
@@ -372,11 +383,11 @@ public class UnlockActivity extends BaseActivity {
 
         BiometricPrompt.PromptInfo.Builder builder = new BiometricPrompt.PromptInfo.Builder()
                 .setTitle(getString(R.string.unlock_title))
-                .setSubtitle(getString(R.string.unlock_subtitle))
+                .setSubtitle(getString(pattern ? R.string.unlock_subtitle_pattern : R.string.unlock_subtitle))
                 .setAllowedAuthenticators(authenticators);
         if ((authenticators & BiometricManager.Authenticators.DEVICE_CREDENTIAL) == 0) {
             builder.setNegativeButtonText(getString(hasPin
-                    ? R.string.settings_enter_pin : R.string.unlock_cancel_home));
+                    ? (pattern ? R.string.enter_pattern : R.string.settings_enter_pin) : R.string.unlock_cancel_home));
         }
         if (key != null && key.state == BiometricKey.State.READY) {
             prompt.authenticate(builder.build(), key.crypto);
@@ -401,6 +412,9 @@ public class UnlockActivity extends BaseActivity {
         authenticated = true;
         stopCooldownTicker();
         LockStateManager.getInstance().markAuthenticated(lockedPackage, SystemClock.elapsedRealtime());
+        if (lockedPackage != null) {
+            NotificationHider.clear(this, lockedPackage);
+        }
         // Closing this screen reveals the app exactly where it was, e.g. an open conversation.
         finish();
         Context app = getApplicationContext();
