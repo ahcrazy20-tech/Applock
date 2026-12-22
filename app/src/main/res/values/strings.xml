@@ -28,7 +28,7 @@
     <string name="update_failed_fmt">Update failed: %1$s</string>
     <string name="update_no_apk">The latest release has no APK yet.</string>
     <string name="update_no_releases">No releases have been published yet.</string>
-    <string name="accessibility_service_description">Lets AppLock see which app opens, so it can ask for your PIN right away. AppLock does not read what is on the screen and sends nothing anywhere.</string>
+    <string name="accessibility_service_description">Lets AppLock see which app opens, so it can ask for your PIN right away, and find locked apps in the open-apps screen, so it can cover their previews. AppLock does not read what is inside your apps and sends nothing anywhere.</string>
     <string name="device_admin_description">Prevents AppLock from being uninstalled without your approval.</string>
     <string name="device_admin_enabled">AppLock can no longer be uninstalled</string>
     <string name="device_admin_disabled">AppLock can be uninstalled again</string>
@@ -112,7 +112,7 @@
     <string name="step_admin_title">Block uninstalling</string>
     <string name="step_action">Set up</string>
     <string name="disclosure_title">Instant Lock and your privacy</string>
-    <string name="disclosure_message">Instant Lock uses Android’s accessibility service for one thing: to know which app was just opened, so AppLock can ask for your PIN.\n\nAppLock cannot read your screen or what you type. Nothing is stored or sent.\n\nIf the switch is greyed out, open App info, tap the three dots, and choose “Allow restricted settings”.</string>
+    <string name="disclosure_message">Instant Lock uses Android’s accessibility service for two things: to know which app was just opened, so AppLock can ask for your PIN, and to find locked apps in the open-apps screen, so it can cover their previews.\n\nThe permission would allow more, but AppLock only looks at the home and open-apps screens, never inside your apps or at what you type. Nothing is stored or sent.\n\nIf the switch is greyed out, open App info, tap the three dots, and choose “Allow restricted settings”.</string>
     <string name="disclosure_accept">Agree and open</string>
     <string name="disclosure_app_info">App info</string>
     <string name="disclosure_usage">Use Usage Access</string>
@@ -157,6 +157,8 @@
     <string name="section_look">Appearance</string>
     <string name="settings_new_app">Ask about new apps</string>
     <string name="settings_new_app_desc">Offers to lock an app right after you install it.</string>
+    <string name="settings_hide_in_recents">Hide locked apps in the open-apps screen</string>
+    <string name="settings_hide_in_recents_desc">Covers their previews when you swipe up to see open apps. Needs Instant Lock.</string>
     <string name="settings_hide_notifications">Hide notifications of locked apps</string>
     <string name="settings_hide_notifications_desc">Shows only the app name until you unlock it. Android asks you to allow notification access.</string>
     <string name="settings_photo">Photo after wrong PINs</string>

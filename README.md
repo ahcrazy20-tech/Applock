@@ -10,6 +10,7 @@ English and Arabic.
   stops trusting fingerprints added later until the PIN is entered once.
 - Guard for phone settings and app removal, so protection cannot simply be switched off.
 - Relock delay in general and per app, locking hours, and a "Lock apps now" Quick Settings tile.
+- Covers the previews of locked apps in the open-apps (recents) screen. Needs Instant Lock.
 - Optional: hide notifications of locked apps, list failed attempts, take a photo of who tried.
 - Daily check for updates, and a password-protected backup of locked apps and settings.
 

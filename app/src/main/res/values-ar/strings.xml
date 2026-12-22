@@ -48,7 +48,7 @@
     <string name="update_failed_fmt">التحديث فشل: %1$s</string>
     <string name="update_no_apk">آخر إصدار لسه مالوش ملف تثبيت.</string>
     <string name="update_no_releases">لسه مفيش إصدارات منشورة.</string>
-    <string name="accessibility_service_description">بتخلي AppLock يعرف أنهي تطبيق اتفتح عشان يطلب الرقم السري فورًا. AppLock مش بيقرا اللي على الشاشة ومش بيبعت أي حاجة لأي مكان.</string>
+    <string name="accessibility_service_description">بتخلي AppLock يعرف أنهي تطبيق اتفتح عشان يطلب الرقم السري فورًا، ويلاقي التطبيقات المقفولة في شاشة البرامج المفتوحة عشان يغطي صورتها. AppLock مش بيقرا اللي جوه تطبيقاتك ومش بيبعت أي حاجة لأي مكان.</string>
     <string name="device_admin_description">بيمنع مسح AppLock من غير موافقتك.</string>
     <string name="device_admin_enabled">AppLock بقى مش هينفع يتمسح</string>
     <string name="device_admin_disabled">AppLock بقى ينفع يتمسح</string>
@@ -109,7 +109,7 @@
     <string name="step_admin_title">امنع مسح التطبيق</string>
     <string name="step_action">جهّز</string>
     <string name="disclosure_title">القفل الفوري وخصوصيتك</string>
-    <string name="disclosure_message">القفل الفوري بيستخدم خدمة إمكانية الوصول لحاجة واحدة: يعرف أنهي تطبيق اتفتح دلوقتي عشان يطلب الرقم السري.\n\nAppLock مش بيقرا شاشتك ولا اللي بتكتبه، ومفيش حاجة بتتحفظ أو بتتبعت.\n\nلو الزرار باهت ومش بيشتغل، افتح معلومات التطبيق، دوس على التلات نقط، واختار «السماح بالإعدادات المقيّدة».</string>
+    <string name="disclosure_message">القفل الفوري بيستخدم خدمة إمكانية الوصول لحاجتين: يعرف أنهي تطبيق اتفتح دلوقتي عشان يطلب الرقم السري، ويلاقي التطبيقات المقفولة في شاشة البرامج المفتوحة عشان يغطي صورتها.\n\nالإذن نفسه بيسمح بأكتر من كده، بس AppLock بيبص على الشاشة الرئيسية وشاشة البرامج المفتوحة بس، مش جوه تطبيقاتك ولا اللي بتكتبه. مفيش حاجة بتتحفظ أو بتتبعت.\n\nلو الزرار باهت ومش بيشتغل، افتح معلومات التطبيق، دوس على التلات نقط، واختار «السماح بالإعدادات المقيّدة».</string>
     <string name="disclosure_accept">موافق، افتح</string>
     <string name="disclosure_app_info">معلومات التطبيق</string>
     <string name="disclosure_usage">استخدم بيانات الاستخدام</string>
@@ -144,6 +144,8 @@
     <string name="section_look">المظهر</string>
     <string name="settings_new_app">اسألني عن التطبيقات الجديدة</string>
     <string name="settings_new_app_desc">يعرض عليك قفل التطبيق أول ما تثبّته.</string>
+    <string name="settings_hide_in_recents">إخفاء التطبيقات المقفولة من شاشة البرامج المفتوحة</string>
+    <string name="settings_hide_in_recents_desc">بيغطي صورتها لما تسحب من تحت وتشوف البرامج المفتوحة. محتاج القفل الفوري.</string>
     <string name="settings_hide_notifications">إخفاء إشعارات التطبيقات المقفولة</string>
     <string name="settings_hide_notifications_desc">بيظهر اسم التطبيق بس لحد ما تفتح القفل. أندرويد هيطلب منك تسمح بالوصول للإشعارات.</string>
     <string name="settings_photo">صورة عند الرقم الغلط</string>
