@@ -120,7 +120,15 @@ public class AppSelectionActivity extends SecureActivity {
                 matches.add(app);
             }
         }
-        adapter.submitList(matches, () -> list.scrollToPosition(0));
+        boolean first = adapter.getItemCount() == 0 && wanted.isEmpty();
+        adapter.submitList(matches, () -> {
+            list.scrollToPosition(0);
+            if (first) {
+                list.setAlpha(0f);
+                list.setTranslationY(24 * getResources().getDisplayMetrics().density);
+                list.animate().alpha(1f).translationY(0f).setDuration(220L);
+            }
+        });
         emptyText.setVisibility(matches.isEmpty() ? View.VISIBLE : View.GONE);
     }
 

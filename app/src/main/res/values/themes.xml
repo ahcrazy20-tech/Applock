@@ -12,6 +12,7 @@
         <item name="colorSecondaryContainer">@color/primary_container</item>
         <item name="colorOnSecondaryContainer">@color/on_primary_container</item>
         <item name="android:colorBackground">@color/background</item>
+        <item name="android:windowAnimationStyle">@style/Animation.Applock.Screen</item>
         <item name="colorOnBackground">@color/on_surface</item>
         <item name="colorSurface">@color/background</item>
         <item name="colorOnSurface">@color/on_surface</item>
@@ -59,6 +60,23 @@
         <item name="colorOnSecondary">@color/orange_on_primary</item>
         <item name="colorSecondaryContainer">@color/orange_primary_container</item>
         <item name="colorOnSecondaryContainer">@color/orange_on_primary_container</item>
+    </style>
+
+    <style name="Animation.Applock.Screen" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/screen_open_enter</item>
+        <item name="android:activityOpenExitAnimation">@anim/screen_open_exit</item>
+        <item name="android:activityCloseEnterAnimation">@anim/screen_close_enter</item>
+        <item name="android:activityCloseExitAnimation">@anim/screen_close_exit</item>
+    </style>
+
+    <style name="Widget.Applock.Field" parent="Widget.AppCompat.EditText">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginBottom">12dp</item>
+        <item name="android:minHeight">60dp</item>
+        <item name="android:background">@drawable/bg_field</item>
+        <item name="android:paddingHorizontal">20dp</item>
+        <item name="android:textAppearance">?attr/textAppearanceBodyLarge</item>
     </style>
 
     <!-- A rounded box that holds related rows. -->

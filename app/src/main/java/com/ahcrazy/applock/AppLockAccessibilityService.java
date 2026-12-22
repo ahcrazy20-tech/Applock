@@ -53,6 +53,11 @@ public class AppLockAccessibilityService extends AccessibilityService {
         return instance != null;
     }
 
+    /** For tests. */
+    static int coverColor(String packageName) {
+        return instance.recents.coverColor(packageName);
+    }
+
     /** Called when the lock screen went away, in case the app behind it sends no event. */
     static void onLockScreenClosed() {
         AppLockAccessibilityService service = instance;

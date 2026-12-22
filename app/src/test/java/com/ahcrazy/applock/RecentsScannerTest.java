@@ -95,4 +95,15 @@ public class RecentsScannerTest {
         assertFalse(RecentsScanner.containsName("snapchat", "chat"));
         assertFalse(RecentsScanner.containsName("anything", ""));
     }
+
+    @Test
+    public void aCardCutOffAtTheEdgeKeepsItsSize() {
+        float shape = 700f / 1400f;
+        assertEquals(new Rect(-562, 200, 138, 1600), CardFollower.whole(new Rect(0, 200, 138, 1600), 1080, shape));
+        assertEquals(new Rect(942, 200, 1642, 1600), CardFollower.whole(new Rect(942, 200, 1080, 1600), 1080, shape));
+        // Completely outside, which Android reports with the edges swapped.
+        assertEquals(new Rect(-854, 200, -154, 1600), CardFollower.whole(new Rect(0, 200, -154, 1600), 1080, shape));
+        assertEquals(new Rect(190, 200, 890, 1600), CardFollower.whole(new Rect(190, 200, 890, 1600), 1080, shape));
+        assertEquals("nothing known yet", new Rect(0, 200, 138, 1600), CardFollower.whole(new Rect(0, 200, 138, 1600), 1080, 0f));
+    }
 }

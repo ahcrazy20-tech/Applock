@@ -37,13 +37,11 @@
                 android:accessibilityLiveRegion="polite" />
 
             <EditText
+                style="@style/Widget.Applock.Field"
                 android:id="@+id/recoveryInput"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
                 android:hint="@string/recovery_code_title"
                 android:inputType="textVisiblePassword|textCapCharacters|textNoSuggestions"
                 android:importantForAutofill="no"
-                android:minHeight="56dp"
                 android:textDirection="ltr" />
 
             <Button
