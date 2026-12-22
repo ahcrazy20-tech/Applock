@@ -1,10 +1,12 @@
 package com.ahcrazy.applock;
 
 import android.app.Activity;
+import android.app.AppOpsManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageInfo;
 import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -23,6 +25,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
+import org.robolectric.shadows.ShadowSettings;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -56,6 +59,7 @@ public class ScreensTest {
         context = ApplicationProvider.getApplicationContext();
         AppLockSettings.resetForTests();
         AdminSession.end();
+        installApps("Bank", "Camera", "Chat", "Gallery", "Mail", "Maps");
     }
 
     @After
@@ -66,7 +70,7 @@ public class ScreensTest {
 
     private void open(Class<? extends Activity> screen, String name) throws Exception {
         Intent intent = new Intent(context, screen)
-                .putExtra(UnlockActivity.EXTRA_LOCKED_PACKAGE, context.getPackageName());
+                .putExtra(UnlockActivity.EXTRA_LOCKED_PACKAGE, "com.example.chat");
         Activity activity = Robolectric.buildActivity(screen, intent).setup().get();
         assertFalse(name + " closed itself", activity.isFinishing());
         // Lets background loading and the opening animations finish first.
@@ -94,6 +98,10 @@ public class ScreensTest {
             activity.applicationInfo.nonLocalizedLabel = name;
             ResolveInfo info = new ResolveInfo();
             info.activityInfo = activity;
+            PackageInfo installed = new PackageInfo();
+            installed.packageName = activity.packageName;
+            installed.applicationInfo = activity.applicationInfo;
+            Shadows.shadowOf(context.getPackageManager()).installPackage(installed);
             Shadows.shadowOf(context.getPackageManager()).addResolveInfoForIntent(
                     new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), info);
         }
@@ -115,9 +123,13 @@ public class ScreensTest {
         AdminSession.grant();
         open(SettingsActivity.class, "settings");
         AdminSession.grant();
-        installApps("Bank", "Camera", "Chat", "Gallery", "Mail", "Maps");
         AppLockSettings.setAppLocked(context, "com.example.chat", true);
         open(AppSelectionActivity.class, "apps");
+        ShadowSettings.setCanDrawOverlays(true);
+        Shadows.shadowOf(context.getSystemService(AppOpsManager.class)).setMode(
+                AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(),
+                context.getPackageName(), AppOpsManager.MODE_ALLOWED);
+        open(MainActivity.class, "main-ready");
     }
 
     @Test

@@ -102,11 +102,11 @@ public class MainActivity extends BaseActivity {
             detail.setText(R.string.status_off_detail);
         } else {
             title.setText(R.string.status_on);
-            detail.setText(getString(R.string.status_on_detail, lockedCount));
+            detail.setText(getResources().getQuantityString(R.plurals.apps_locked, lockedCount, lockedCount));
         }
         findViewById(R.id.statusIcon).setActivated(ready && !off);
         ((TextView) findViewById(R.id.selectAppsDetail)).setText(
-                getString(R.string.status_on_detail, lockedCount));
+                getResources().getQuantityString(R.plurals.apps_locked, lockedCount, lockedCount));
         Button toggle = findViewById(R.id.btnToggle);
         toggle.setText(off ? R.string.turn_on : R.string.turn_off);
         toggle.setVisibility(ready || off ? View.VISIBLE : View.GONE);

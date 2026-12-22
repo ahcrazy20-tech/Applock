@@ -131,7 +131,7 @@ public class AppSelectionActivity extends SecureActivity {
                 locked++;
             }
         }
-        toolbar.setSubtitle(getString(R.string.status_on_detail, locked));
+        toolbar.setSubtitle(getResources().getQuantityString(R.plurals.apps_locked, locked, locked));
     }
 
     /** Names only: icons are slow to load, so each one is loaded when its row appears. */

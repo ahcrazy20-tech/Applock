@@ -89,7 +89,10 @@
     <string name="relock_5m">After 5 minutes</string>
     <string name="relock_screen_off">When the screen turns off</string>
     <string name="status_on">Your apps are protected</string>
-    <string name="status_on_detail">%1$d apps locked</string>
+    <plurals name="apps_locked">
+        <item quantity="one">%1$d app locked</item>
+        <item quantity="other">%1$d apps locked</item>
+    </plurals>
     <string name="status_off">Protection is off</string>
     <string name="status_off_detail">Locked apps open without a PIN.</string>
     <string name="status_setup">Finish setting up</string>
