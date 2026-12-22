@@ -2,6 +2,7 @@ package com.ahcrazy.applock;
 
 import android.Manifest;
 import android.annotation.SuppressLint;
+import android.app.ActivityManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
@@ -70,6 +71,23 @@ public class MainActivity extends BaseActivity {
             ProtectionController.startIfEnabled(this);
         }
         refresh();
+        hideFromOpenApps();
+    }
+
+    /**
+     * Once protection runs, AppLock leaves the open-apps screen, so neither "Close all" nor a swipe
+     * can end it. During the setup it stays there, to come back to from the phone's settings.
+     */
+    private void hideFromOpenApps() {
+        boolean hide = AppLockSettings.hasPin(this) && ProtectionHealth.check(this).stream()
+                .allMatch(problem -> problem == ProtectionHealth.Problem.SERVICE_STOPPED);
+        for (ActivityManager.AppTask task : getSystemService(ActivityManager.class).getAppTasks()) {
+            ActivityManager.RecentTaskInfo info = task.getTaskInfo();
+            if (info != null && info.baseIntent.getComponent() != null
+                    && MainActivity.class.getName().equals(info.baseIntent.getComponent().getClassName())) {
+                task.setExcludeFromRecents(hide);
+            }
+        }
     }
 
     private void openSecure(Class<?> screen) {
@@ -127,7 +145,9 @@ public class MainActivity extends BaseActivity {
             return;
         }
         if (problems.contains(ProtectionHealth.Problem.NO_DETECTION)) {
-            addStep(R.string.step_detect_title, R.string.step_detect_desc, false, this::explainInstantLock);
+            addStep(R.string.step_detect_title,
+                    problems.contains(ProtectionHealth.Problem.ENGINE_STOPPED)
+                            ? R.string.problem_engine_stopped : R.string.step_detect_desc, false, this::explainInstantLock);
         }
         if (problems.contains(ProtectionHealth.Problem.NO_OVERLAY)) {
             addStep(R.string.step_overlay_title, R.string.step_overlay_desc, false, () ->
@@ -147,6 +167,10 @@ public class MainActivity extends BaseActivity {
         PowerManager power = getSystemService(PowerManager.class);
         if (power != null && !power.isIgnoringBatteryOptimizations(getPackageName())) {
             addStep(R.string.step_battery_title, R.string.step_battery_desc, true, this::requestBatteryExemption);
+        }
+        if (AppLockAccessibilityService.isServiceConnected() && !ForegroundDetector.hasPermission(this)) {
+            addStep(R.string.step_backup_title, R.string.step_backup_desc, true, () ->
+                    SystemScreens.open(this, new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
         }
         if (!AppLockDeviceAdminReceiver.isAdminActive(this)) {
             addStep(R.string.step_admin_title, R.string.settings_admin_desc, true, () ->

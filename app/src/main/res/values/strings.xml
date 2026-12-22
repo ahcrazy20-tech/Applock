@@ -65,6 +65,7 @@
     <string name="problem_no_pin">Create a PIN first.</string>
     <string name="problem_protection_off">Protection is turned off.</string>
     <string name="problem_no_detection">AppLock cannot see which app is open. Turn on Instant Lock or Usage Access.</string>
+    <string name="problem_engine_stopped">The phone stopped Instant Lock. Turn it off and on again in accessibility settings, or allow Usage Access so AppLock does not depend on it.</string>
     <string name="problem_no_overlay">AppLock may not show the lock screen. Allow it to display over other apps.</string>
     <string name="problem_service_stopped">Your phone stopped AppLock. Open it to start protection again.</string>
     <string name="unlock_fingerprints_changed">The fingerprints on this phone changed. Enter your PIN once to trust them.</string>
@@ -111,7 +112,9 @@
     <string name="step_notifications_title">Allow notifications</string>
     <string name="step_notifications_desc">AppLock can then warn you when protection stops.</string>
     <string name="step_battery_title">Keep AppLock running</string>
-    <string name="step_battery_desc">Stops the phone from closing AppLock to save battery.</string>
+    <string name="step_battery_desc">Without this the phone may end AppLock, and your apps stay open until it is back.</string>
+    <string name="step_backup_title">Add a second way to lock</string>
+    <string name="step_backup_desc">Allow Usage Access. AppLock keeps locking with it if the phone stops Instant Lock.</string>
     <string name="step_admin_title">Block uninstalling</string>
     <string name="step_action">Set up</string>
     <string name="disclosure_title">Instant Lock and your privacy</string>

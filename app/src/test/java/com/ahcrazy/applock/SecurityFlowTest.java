@@ -118,6 +118,26 @@ public class SecurityFlowTest {
     }
 
     @Test
+    public void aStoppedServiceIsBroughtBackOnlyWhileProtectionIsOn() {
+        android.app.Application app = (android.app.Application) context;
+        android.app.AlarmManager alarms = context.getSystemService(android.app.AlarmManager.class);
+        ProtectionController.setEnabled(context, true);
+        Shadows.shadowOf(app).clearStartedServices();
+
+        new ReviveReceiver().onReceive(context, new android.content.Intent());
+        assertEquals(AppLockService.class.getName(),
+                Shadows.shadowOf(app).getNextStartedService().getComponent().getClassName());
+        assertTrue("the next check is set", Shadows.shadowOf(alarms).getScheduledAlarms().stream()
+                .anyMatch(alarm -> Shadows.shadowOf(alarm.operation).getSavedIntent().getComponent()
+                        .getClassName().equals(ReviveReceiver.class.getName())));
+
+        ProtectionController.setEnabled(context, false);
+        assertTrue("no alarm outlives the switch", Shadows.shadowOf(alarms).getScheduledAlarms().isEmpty());
+        new ReviveReceiver().onReceive(context, new android.content.Intent());
+        assertNull(Shadows.shadowOf(app).getNextStartedService());
+    }
+
+    @Test
     public void damagedCredentialStaysLocked() {
         AppLockSettings.prefs(context).edit().putString("pin_record", "ks1:AAAA").commit();
         assertTrue(AppLockSettings.hasPin(context));

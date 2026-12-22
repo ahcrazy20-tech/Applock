@@ -20,6 +20,7 @@ final class ProtectionController {
             return startService(context);
         }
         HealthReceiver.cancel(context);
+        ReviveReceiver.cancel(context);
         context.stopService(new Intent(context, AppLockService.class));
         return true;
     }

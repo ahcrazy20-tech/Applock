@@ -93,6 +93,10 @@ public class AppLockAccessibilityService extends AccessibilityService {
         ContextCompat.registerReceiver(this, screenReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED);
         instance = this;
         AppLockService.wake();
+        if (!AppLockService.isRunning()) {
+            // The phone brings this service back by itself after it ended the process.
+            ProtectionController.startIfEnabled(this);
+        }
     }
 
     @Override
