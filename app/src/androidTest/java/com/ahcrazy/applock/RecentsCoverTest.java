@@ -205,8 +205,8 @@ public class RecentsCoverTest {
             context.startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CONTACTS)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             SystemClock.sleep(2000);
-            automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_RECENTS);
-            SystemClock.sleep(6000);
+            openRecents(launcher);
+            SystemClock.sleep(4000);
             Log.i(TAG, "First tips, round " + round + ": covered " + lockedCovered() + ", "
                     + RecentsGuard.lastResult());
             if (!lockedCovered()) {
@@ -215,6 +215,39 @@ public class RecentsCoverTest {
             }
         }
         assertEquals("rounds without a cover", "", missed.toString());
+    }
+
+    /** A launcher that is only just starting can miss the button, which says nothing about covers. */
+    private void openRecents(String launcher) {
+        for (int press = 0; press < 3; press++) {
+            automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_RECENTS);
+            long end = SystemClock.uptimeMillis() + 6_000L;
+            while (SystemClock.uptimeMillis() < end) {
+                if (isRecentsOpen(launcher)) {
+                    return;
+                }
+                SystemClock.sleep(200);
+            }
+            Log.i(TAG, "The open-apps screen did not open, press " + press);
+        }
+        dump("recents-not-open");
+        throw new AssertionError("The open-apps screen does not open");
+    }
+
+    private boolean isRecentsOpen(String launcher) {
+        for (AccessibilityWindowInfo window : automation.getWindows()) {
+            AccessibilityNodeInfo root = window.getRoot();
+            if (root == null || !launcher.contentEquals(String.valueOf(root.getPackageName()))) {
+                continue;
+            }
+            for (AccessibilityNodeInfo panel
+                    : root.findAccessibilityNodeInfosByViewId(launcher + ":id/overview_panel")) {
+                if (panel.refresh() && panel.isVisibleToUser() && panel.getChildCount() > 0) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     @Test
