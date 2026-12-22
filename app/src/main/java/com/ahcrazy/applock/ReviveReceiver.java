@@ -28,15 +28,17 @@ public class ReviveReceiver extends BroadcastReceiver {
     private static final long WHILE_SCREEN_OFF_MS = 15 * 60_000L;
     /** After Android refused the restart. */
     private static final long RETRY_MS = 5 * 60_000L;
+    /** A second alarm behind the first: one is lost if the app is stopped while it is delivered. */
+    private static final long BACKUP_MS = 15_000L;
 
     @Override
     public void onReceive(Context context, Intent intent) {
         if (!AppLockSettings.isProtectionEnabled(context)) {
             return;
         }
-        if (AppLockService.isRunning() || ProtectionController.startIfEnabled(context)) {
-            arm(context);
-        } else {
+        // First, in case the process does not live long enough to start the service.
+        arm(context);
+        if (!AppLockService.isRunning() && !ProtectionController.startIfEnabled(context)) {
             armIn(context, RETRY_MS);
             ProtectionHealth.notifyOwner(context);
         }
@@ -59,21 +61,28 @@ public class ReviveReceiver extends BroadcastReceiver {
     }
 
     private static void armIn(Context context, long delayMs) {
-        AlarmManager alarms = context.getSystemService(AlarmManager.class);
         long at = SystemClock.elapsedRealtime() + delayMs;
+        set(context, at, pendingIntent(context, 0));
+        set(context, at + BACKUP_MS, pendingIntent(context, 1));
+    }
+
+    private static void set(Context context, long at, PendingIntent intent) {
+        AlarmManager alarms = context.getSystemService(AlarmManager.class);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarms.canScheduleExactAlarms()) {
-            alarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME, at, pendingIntent(context));
+            alarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME, at, intent);
         } else {
-            alarms.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME, at, pendingIntent(context));
+            alarms.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME, at, intent);
         }
     }
 
     static void cancel(Context context) {
-        context.getSystemService(AlarmManager.class).cancel(pendingIntent(context));
+        AlarmManager alarms = context.getSystemService(AlarmManager.class);
+        alarms.cancel(pendingIntent(context, 0));
+        alarms.cancel(pendingIntent(context, 1));
     }
 
-    private static PendingIntent pendingIntent(Context context) {
-        return PendingIntent.getBroadcast(context, 0, new Intent(context, ReviveReceiver.class),
+    private static PendingIntent pendingIntent(Context context, int number) {
+        return PendingIntent.getBroadcast(context, number, new Intent(context, ReviveReceiver.class),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 }

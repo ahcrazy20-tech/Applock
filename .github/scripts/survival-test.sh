@@ -61,6 +61,15 @@ swipe_away() {
 kill_process() { adb shell kill -9 $(pids); }
 stop_button() { adb shell cmd activity stop-app $PKG; }
 
+diagnose() {
+  adb shell date
+  adb shell appops get $PKG | sed 's/^/  /'
+  adb shell dumpsys window | grep -iE 'keyguardShowing|mCurrentFocus' | sed 's/^/  /'
+  adb shell dumpsys usagestats | grep -E 'ACTIVITY_(RESUMED|PAUSED)' | tail -n 12
+  adb shell dumpsys alarm | grep -A6 $PKG | head -n 40
+  adb logcat -d -v time | grep -E 'ActivityTaskManager|ActivityManager.*applock|AndroidRuntime|Process.*applock' | tail -n 50
+}
+
 # Android does not connect a stopped accessibility service again. Without Usage Access AppLock
 # cannot lock then, so the owner has to be told.
 warned() { adb shell dumpsys notification --noredact | grep -q "pkg=$PKG .*id=1002"; }
@@ -69,7 +78,12 @@ adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
 for how in swipe_away kill_process stop_button; do
   echo "== $engine, $how"
   prepare $engine
-  if ! locked; then echo "RESULT $engine $how: NOT LOCKED BEFORE THE TEST ($(front))"; failed=1; continue; fi
+  if ! locked; then
+    echo "RESULT $engine $how: NOT LOCKED BEFORE THE TEST ($(front))"
+    diagnose
+    failed=1
+    continue
+  fi
   home
   before=$(pids)
   start=$SECONDS
@@ -81,7 +95,7 @@ for how in swipe_away kill_process stop_button; do
   if [ "$engine $how" = "accessibility-only stop_button" ]; then
     warned && result="$result, but the owner was warned" || { result="$result and NO WARNING"; failed=1; }
   else
-    case $result in NOT*) failed=1;; esac
+    case $result in NOT*) failed=1; diagnose;; esac
   fi
   echo "RESULT $engine $how: $result; process $before -> $(pids)"
   echo "  accessibility setting: $(adb shell settings get secure enabled_accessibility_services)"
