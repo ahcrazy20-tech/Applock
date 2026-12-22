@@ -4,11 +4,15 @@ import android.app.Activity;
 import android.content.Intent;
 import android.text.InputFilter;
 import android.text.InputType;
+import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 
 import androidx.appcompat.app.AlertDialog;
+
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 /**
  * Asks for the AppLock PIN before running a protected action. Without a PIN the owner is sent to
@@ -29,9 +33,9 @@ public final class PinGate {
         input.setHint(R.string.settings_pin_hint);
         input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(PinHasher.MAX_LENGTH)});
 
-        AlertDialog dialog = new AlertDialog.Builder(activity)
+        AlertDialog dialog = new MaterialAlertDialogBuilder(activity)
                 .setTitle(R.string.settings_enter_pin)
-                .setView(input)
+                .setView(padded(input))
                 .setPositiveButton(R.string.settings_verify_pin, null)
                 .setNegativeButton(android.R.string.cancel, null)
                 .setNeutralButton(R.string.forgot_pin, (d, which) ->
@@ -65,5 +69,13 @@ public final class PinGate {
                 }
             });
         });
+    }
+
+    private static View padded(View input) {
+        FrameLayout frame = new FrameLayout(input.getContext());
+        int side = Math.round(20 * input.getResources().getDisplayMetrics().density);
+        frame.setPadding(side, side / 2, side, 0);
+        frame.addView(input);
+        return frame;
     }
 }

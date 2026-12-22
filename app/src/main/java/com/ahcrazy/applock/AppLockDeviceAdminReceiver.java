@@ -22,6 +22,13 @@ public class AppLockDeviceAdminReceiver extends DeviceAdminReceiver {
         return dpm != null && dpm.isAdminActive(getComponentName(context));
     }
 
+    static Intent enableIntent(Context context) {
+        return new Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
+                .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, getComponentName(context))
+                .putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION,
+                        context.getString(R.string.device_admin_explanation));
+    }
+
     @Override
     public void onEnabled(Context context, Intent intent) {
         super.onEnabled(context, intent);

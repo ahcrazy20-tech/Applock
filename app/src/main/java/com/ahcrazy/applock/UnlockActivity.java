@@ -21,7 +21,6 @@ import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
-import androidx.appcompat.app.AppCompatActivity;
 import androidx.biometric.BiometricManager;
 import androidx.biometric.BiometricPrompt;
 import androidx.core.content.ContextCompat;
@@ -40,7 +39,7 @@ import java.util.Objects;
  * success. Back and Cancel keep the app locked and send the user Home. A PIN cooldown disables the
  * keypad only, so somebody guessing PINs cannot keep the owner's fingerprint out.
  */
-public class UnlockActivity extends AppCompatActivity {
+public class UnlockActivity extends BaseActivity {
 
     private static final String TAG = "UnlockActivity";
     private static final long RETURN_CHECK_MS = 700L;
@@ -66,7 +65,7 @@ public class UnlockActivity extends AppCompatActivity {
     private Button btnGoHome;
     private Button btnForgotPin;
     private Button[] digitButtons;
-    private Button btnKeyDelete;
+    private View btnKeyDelete;
     private Button btnKeyConfirm;
 
     @Override
@@ -195,7 +194,7 @@ public class UnlockActivity extends AppCompatActivity {
     private void updateTargetAppHeader() {
         if (lockedPackage == null || lockedPackage.isEmpty()) {
             lockedAppName.setText(R.string.unlock_title);
-            lockedAppIcon.setImageResource(android.R.drawable.ic_lock_lock);
+            lockedAppIcon.setImageResource(R.drawable.ic_lock);
             return;
         }
         PackageManager pm = getPackageManager();
@@ -207,7 +206,7 @@ public class UnlockActivity extends AppCompatActivity {
             lockedAppIcon.setImageDrawable(icon);
         } catch (Exception ignored) {
             lockedAppName.setText(lockedPackage);
-            lockedAppIcon.setImageResource(android.R.drawable.ic_lock_lock);
+            lockedAppIcon.setImageResource(R.drawable.ic_lock);
         }
     }
 
@@ -278,6 +277,7 @@ public class UnlockActivity extends AppCompatActivity {
             dots.append('●');
         }
         pinDotsText.setText(dots.toString());
+        pinDotsText.setContentDescription(getString(R.string.pin_length_desc, enteredPin.length()));
     }
 
     private void setKeypadEnabled(boolean enabled) {

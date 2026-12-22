@@ -1,57 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">AppLock</string>
+    <string name="app_name" translatable="false">AppLock</string>
     <string name="unlock_title">Authentication Required</string>
     <string name="unlock_subtitle">Confirm your fingerprint or AppLock PIN to continue</string>
     <string name="unlock_app_icon_desc">Locked app icon</string>
-    <string name="unlock_key_delete">⌫</string>
-    <string name="unlock_key_ok">OK</string>
+    <string name="unlock_key_delete" translatable="false">⌫</string>
+    <string name="unlock_key_ok" translatable="false">OK</string>
     <string name="unlock_with_biometric">Unlock with fingerprint</string>
     <string name="unlock_cancel_home">Cancel</string>
     <string name="unlock_cooldown_fmt">Too many failed attempts. Try again in %1$ds</string>
     <string name="unlock_no_credential">No fingerprint or AppLock PIN is configured</string>
-    <string name="enable_permissions">Grant Permissions</string>
-    <string name="permissions_desc">AppLock requires Usage Stats and Overlay permissions to protect your apps.</string>
-    <string name="settings_button">Settings</string>
-    <string name="settings_title">AppLock Settings</string>
-    <string name="settings_pin_hint">4-12 digit PIN</string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_pin_hint">PIN, 4 to 12 digits</string>
     <string name="settings_enter_pin">Enter your AppLock PIN</string>
-    <string name="settings_verify_pin">Verify PIN</string>
+    <string name="settings_verify_pin">Continue</string>
     <string name="settings_save_pin">Save PIN</string>
     <string name="settings_pin_invalid">The PIN must be 4 to 12 digits</string>
     <string name="settings_biometric">Allow fingerprint unlock</string>
-    <string name="settings_protection">Protection enabled</string>
-    <string name="settings_protection_off">Protection turned off</string>
-    <string name="check_updates">Check for Updates</string>
+    <string name="check_updates">Check for updates</string>
     <string name="update_checking">Checking for updates…</string>
     <string name="update_up_to_date">You are on the latest version (%1$s).</string>
-    <string name="update_available_title">Update Available: %1$s</string>
-    <string name="update_available_default_notes">A newer version of AppLock is ready to download and install in-place without uninstalling.</string>
-    <string name="update_download_install">Download &amp; Install</string>
+    <string name="update_available_title">Update available: %1$s</string>
+    <string name="update_available_default_notes">A newer version is ready. It installs over this one and keeps your settings.</string>
+    <string name="update_download_install">Download and install</string>
     <string name="update_downloading">Downloading update… %1$d%%</string>
-    <string name="update_install_permission">Allow AppLock to install unknown apps, then tap Check for Updates again.</string>
-    <string name="update_failed_fmt">Update check failed: %1$s</string>
-    <string name="update_no_apk">Latest release does not include an APK asset yet.</string>
-    <string name="update_no_releases">No GitHub releases published yet.</string>
-    <string name="accessibility_service_description">Detects app switches immediately with zero polling so locked apps are protected instantly with minimal battery use.</string>
-    <string name="device_admin_description">Prevents unauthorized uninstallation of AppLock while protection is active.</string>
-    <string name="device_admin_enabled">Anti-uninstall protection enabled</string>
-    <string name="device_admin_disabled">Anti-uninstall protection disabled</string>
-    <string name="device_admin_disable_warning">Disabling Device Admin allows AppLock to be uninstalled.</string>
-    <string name="btn_enable_accessibility">Instant Lock (Battery Saver Mode)</string>
-    <string name="btn_enable_accessibility_active">Instant Lock Active (Zero Polling)</string>
-    <string name="btn_device_admin">Anti-Uninstall Protection</string>
-    <string name="btn_device_admin_active">Anti-Uninstall Active</string>
-    <string name="btn_battery_unrestricted">Keep Alive (Battery Exemption)</string>
+    <string name="update_install_permission">Allow AppLock to install apps, then check for updates again.</string>
+    <string name="update_failed_fmt">Update failed: %1$s</string>
+    <string name="update_no_apk">The latest release has no APK yet.</string>
+    <string name="update_no_releases">No releases have been published yet.</string>
+    <string name="accessibility_service_description">Lets AppLock see which app opens, so it can ask for your PIN right away. AppLock does not read what is on the screen and sends nothing anywhere.</string>
+    <string name="device_admin_description">Prevents AppLock from being uninstalled without your approval.</string>
+    <string name="device_admin_enabled">AppLock can no longer be uninstalled</string>
+    <string name="device_admin_disabled">AppLock can be uninstalled again</string>
+    <string name="device_admin_disable_warning">After this, anyone can uninstall AppLock.</string>
     <string name="notification_title">AppLock is protecting your apps</string>
-    <string name="device_admin_explanation">Enable Device Admin so AppLock cannot be uninstalled without your approval.</string>
-    <string name="credential_wrong_fmt">Wrong (%1$d of %2$d attempts)</string>
+    <string name="device_admin_explanation">While this is on, Android refuses to uninstall AppLock.</string>
+    <string name="credential_wrong_fmt">Wrong (attempt %1$d of %2$d)</string>
     <string name="credential_unreadable">The saved PIN cannot be read on this phone. Your apps stay locked. Use your fingerprint, or tap Forgot PIN to choose a new one.</string>
     <string name="forgot_pin">Forgot PIN?</string>
     <string name="settings_change_pin">Change PIN</string>
     <string name="settings_new_recovery_code">New recovery code</string>
-    <string name="settings_protection_on">Protection turned on</string>
     <string name="service_start_failed">Android did not allow the protection service to start. Open AppLock and try again.</string>
-    <string name="status_no_pin">Create a PIN to turn on protection.</string>
     <string name="pin_setup_title">Choose your AppLock PIN</string>
     <string name="pin_setup_hint">You need it to unlock apps and to change AppLock settings. Use a different PIN from your phone lock.</string>
     <string name="pin_confirm_hint">Repeat the PIN</string>
@@ -80,4 +69,66 @@
     <string name="problem_service_stopped">Your phone stopped AppLock. Open it to start protection again.</string>
     <string name="unlock_fingerprints_changed">The fingerprints on this phone changed. Enter your PIN once to trust them.</string>
     <string name="unlock_fingerprint_failed">That did not work. Try again or enter your PIN.</string>
+    <string name="key_delete_desc">Delete last digit</string>
+    <string name="pin_length_desc">%1$d digits entered</string>
+    <string name="section_unlock">Unlocking</string>
+    <string name="section_protection">Protection</string>
+    <string name="section_credentials">PIN and recovery</string>
+    <string name="settings_shuffle">Shuffle the keypad</string>
+    <string name="settings_shuffle_desc">Digits change place every time, so nobody can learn your PIN by watching.</string>
+    <string name="settings_anti_tamper">Guard phone settings</string>
+    <string name="settings_anti_tamper_desc">Asks for your PIN before Settings or app removal opens, so AppLock cannot be switched off.</string>
+    <string name="settings_engine">Instant Lock</string>
+    <string name="settings_engine_desc">Uses the accessibility service when it is on. It locks faster and uses less battery.</string>
+    <string name="settings_relock">Lock again</string>
+    <string name="settings_admin">Block uninstalling</string>
+    <string name="settings_admin_desc">Android will not remove AppLock until you turn this off.</string>
+    <string name="relock_now">As soon as I leave the app</string>
+    <string name="relock_30s">After 30 seconds</string>
+    <string name="relock_1m">After 1 minute</string>
+    <string name="relock_5m">After 5 minutes</string>
+    <string name="relock_screen_off">When the screen turns off</string>
+    <string name="status_on">Your apps are protected</string>
+    <string name="status_on_detail">%1$d apps locked</string>
+    <string name="status_off">Protection is off</string>
+    <string name="status_off_detail">Locked apps open without a PIN.</string>
+    <string name="status_setup">Finish setting up</string>
+    <string name="status_setup_detail">Complete the steps below to protect your apps.</string>
+    <string name="turn_on">Turn on</string>
+    <string name="turn_off">Turn off</string>
+    <string name="step_optional">Recommended</string>
+    <string name="step_pin_title">Create a PIN</string>
+    <string name="step_pin_desc">It unlocks your apps and protects AppLock itself.</string>
+    <string name="step_detect_title">Let AppLock see app switches</string>
+    <string name="step_detect_desc">Turn on Instant Lock, or allow Usage Access instead.</string>
+    <string name="step_overlay_title">Allow the lock screen to appear</string>
+    <string name="step_overlay_desc">Android calls this “Display over other apps”.</string>
+    <string name="step_apps_title">Choose apps to lock</string>
+    <string name="step_apps_desc">Nothing is locked yet.</string>
+    <string name="step_notifications_title">Allow notifications</string>
+    <string name="step_notifications_desc">AppLock can then warn you when protection stops.</string>
+    <string name="step_battery_title">Keep AppLock running</string>
+    <string name="step_battery_desc">Stops the phone from closing AppLock to save battery.</string>
+    <string name="step_admin_title">Block uninstalling</string>
+    <string name="step_action">Set up</string>
+    <string name="disclosure_title">Instant Lock and your privacy</string>
+    <string name="disclosure_message">Instant Lock uses Android’s accessibility service for one thing: to know which app was just opened, so AppLock can ask for your PIN.\n\nAppLock cannot read your screen or what you type. Nothing is stored or sent.\n\nIf the switch is greyed out, open App info, tap the three dots, and choose “Allow restricted settings”.</string>
+    <string name="disclosure_accept">Agree and open</string>
+    <string name="disclosure_app_info">App info</string>
+    <string name="disclosure_usage">Use Usage Access</string>
+    <string name="select_apps">Locked apps</string>
+    <string name="search_apps">Search apps</string>
+    <string name="no_apps_found">No apps match your search</string>
+    <string name="open_failed">This screen is not available on your phone</string>
+    <string name="back">Back</string>
+    <string name="digit_0" translatable="false">0</string>
+    <string name="digit_1" translatable="false">1</string>
+    <string name="digit_2" translatable="false">2</string>
+    <string name="digit_3" translatable="false">3</string>
+    <string name="digit_4" translatable="false">4</string>
+    <string name="digit_5" translatable="false">5</string>
+    <string name="digit_6" translatable="false">6</string>
+    <string name="digit_7" translatable="false">7</string>
+    <string name="digit_8" translatable="false">8</string>
+    <string name="digit_9" translatable="false">9</string>
 </resources>
