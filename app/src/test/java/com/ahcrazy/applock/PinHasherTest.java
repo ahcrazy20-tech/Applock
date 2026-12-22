@@ -8,23 +8,33 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
-/** Tests for the settings PIN hashing and validation rules. */
+/** Tests for PBKDF2 hashing, legacy SHA-256 verification, migration flags, and PIN rules. */
 public class PinHasherTest {
+
+    @Test
+    public void hashUsesVersionedPbkdf2Format() {
+        String salt = PinHasher.newSalt();
+        String hash = PinHasher.hash("1234", salt);
+        assertNotNull(hash);
+        assertTrue(hash.startsWith(PinHasher.PBKDF2_PREFIX + PinHasher.DEFAULT_ITERATIONS + "$"));
+        assertFalse(PinHasher.needsRehash(hash));
+    }
 
     @Test
     public void samePinAndSaltGiveTheSameHash() {
         String salt = PinHasher.newSalt();
-        assertEquals(PinHasher.hash("1234", salt), PinHasher.hash("1234", salt));
+        assertEquals(PinHasher.hashPbkdf2("1234", salt, 1000),
+                PinHasher.hashPbkdf2("1234", salt, 1000));
     }
 
     @Test
     public void differentSaltGivesADifferentHash() {
-        assertNotEquals(PinHasher.hash("1234", PinHasher.newSalt()),
-                PinHasher.hash("1234", PinHasher.newSalt()));
+        assertNotEquals(PinHasher.hashPbkdf2("1234", PinHasher.newSalt(), 1000),
+                PinHasher.hashPbkdf2("1234", PinHasher.newSalt(), 1000));
     }
 
     @Test
-    public void verifyAcceptsTheRightPinAndRejectsOthers() {
+    public void verifyAcceptsRightPinAndRejectsOthers() {
         String salt = PinHasher.newSalt();
         String hash = PinHasher.hash("4321", salt);
         assertNotNull(hash);
@@ -36,7 +46,26 @@ public class PinHasherTest {
     }
 
     @Test
-    public void pinMustBeFourToTwelveDigits() {
+    public void legacySha256HashVerifiesAndIsFlaggedForRehash() {
+        String salt = PinHasher.newSalt();
+        String legacy = PinHasher.hashLegacySha256("9876", salt);
+        assertNotNull(legacy);
+        assertTrue(PinHasher.verify("9876", salt, legacy));
+        assertFalse(PinHasher.verify("1111", salt, legacy));
+        assertTrue(PinHasher.needsRehash(legacy));
+    }
+
+    @Test
+    public void lowerIterationPbkdf2IsFlaggedForRehash() {
+        String salt = PinHasher.newSalt();
+        String weak = PinHasher.hashPbkdf2("5678", salt, 1000);
+        assertNotNull(weak);
+        assertTrue(PinHasher.verify("5678", salt, weak));
+        assertTrue(PinHasher.needsRehash(weak));
+    }
+
+    @Test
+    public void pinMustBeFourToTwelveAsciiDigits() {
         assertFalse(PinHasher.isValidPin(null));
         assertFalse(PinHasher.isValidPin("123"));
         assertTrue(PinHasher.isValidPin("1234"));

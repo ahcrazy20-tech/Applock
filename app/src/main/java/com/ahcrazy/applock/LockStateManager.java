@@ -1,0 +1,163 @@
+package com.ahcrazy.applock;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Pure (Android-free) state machine managing {@code LOCKED -> PENDING_AUTH -> UNLOCKED} transitions
+ * for protected apps.
+ *
+ * Crucially, launching the lock screen transitions an app to {@link LockState#PENDING_AUTH}, never
+ * {@link LockState#UNLOCKED}. An app only becomes unlocked when {@link #markAuthenticated} is
+ * explicitly invoked after credential verification succeeds, completely eliminating the 5-failure
+ * bypass.
+ */
+public final class LockStateManager {
+
+    public enum LockState {
+        LOCKED,
+        PENDING_AUTH,
+        UNLOCKED
+    }
+
+    private static final LockStateManager INSTANCE = new LockStateManager();
+
+    private String pendingPackage = null;
+    private String activeForegroundPackage = null;
+    /** Package -> monotonic elapsedRealtime() timestamp when the user left that unlocked app. */
+    private final Map<String, Long> unlockedSinceExitMs = new HashMap<>();
+    /** Package currently unlocked and in the foreground. */
+    private String activeUnlockedPackage = null;
+
+    public static LockStateManager getInstance() {
+        return INSTANCE;
+    }
+
+    public LockStateManager() {
+    }
+
+    public synchronized LockState getState(String packageName, long nowElapsedMs, long relockTimeoutMs) {
+        if (packageName == null || packageName.isEmpty()) {
+            return LockState.LOCKED;
+        }
+        if (packageName.equals(pendingPackage)) {
+            return LockState.PENDING_AUTH;
+        }
+        if (packageName.equals(activeUnlockedPackage)) {
+            return LockState.UNLOCKED;
+        }
+        Long exitTimeMs = unlockedSinceExitMs.get(packageName);
+        if (exitTimeMs != null) {
+            if (relockTimeoutMs < 0L) {
+                // Until screen off.
+                return LockState.UNLOCKED;
+            }
+            if (relockTimeoutMs > 0L && (nowElapsedMs - exitTimeMs) < relockTimeoutMs) {
+                return LockState.UNLOCKED;
+            }
+            unlockedSinceExitMs.remove(packageName);
+        }
+        return LockState.LOCKED;
+    }
+
+    /**
+     * Evaluates whether the lock screen must be shown for {@code foregroundPackage} right now.
+     * Calling this never marks the app as unlocked; callers should call {@link #markPendingAuth}
+     * right before starting the unlock prompt.
+     */
+    public synchronized boolean shouldPromptLock(Set<String> lockedApps,
+                                                 String foregroundPackage,
+                                                 String ownPackage,
+                                                 boolean antiTamperEnabled,
+                                                 long nowElapsedMs,
+                                                 long relockTimeoutMs) {
+        if (foregroundPackage == null || foregroundPackage.isEmpty()) {
+            return false;
+        }
+        if (foregroundPackage.equals(ownPackage)) {
+            return false;
+        }
+
+        // Handle moving away from a previously unlocked app.
+        if (activeUnlockedPackage != null && !activeUnlockedPackage.equals(foregroundPackage)) {
+            if (relockTimeoutMs != AppLockSettings.RELOCK_IMMEDIATE) {
+                unlockedSinceExitMs.put(activeUnlockedPackage, nowElapsedMs);
+            }
+            activeUnlockedPackage = null;
+        }
+
+        // Clear stale pending state if the user navigated to a different app.
+        if (pendingPackage != null && !pendingPackage.equals(foregroundPackage)) {
+            pendingPackage = null;
+        }
+
+        activeForegroundPackage = foregroundPackage;
+
+        if (!AppLockPolicy.isProtectedPackage(lockedApps, foregroundPackage, ownPackage, antiTamperEnabled)) {
+            return false;
+        }
+
+        LockState state = getState(foregroundPackage, nowElapsedMs, relockTimeoutMs);
+        if (state == LockState.UNLOCKED) {
+            // Bring back as active foreground unlocked app and clear its exit timer.
+            unlockedSinceExitMs.remove(foregroundPackage);
+            activeUnlockedPackage = foregroundPackage;
+            return false;
+        }
+        return state == LockState.LOCKED;
+    }
+
+    /** Marks {@code packageName} as awaiting authentication without unlocking it. */
+    public synchronized void markPendingAuth(String packageName) {
+        if (packageName != null && !packageName.isEmpty()) {
+            pendingPackage = packageName;
+        }
+    }
+
+    /** Marks {@code packageName} as authenticated after biometric or PIN verification succeeded. */
+    public synchronized void markAuthenticated(String packageName, long nowElapsedMs) {
+        if (packageName == null || packageName.isEmpty()) {
+            return;
+        }
+        if (packageName.equals(pendingPackage)) {
+            pendingPackage = null;
+        }
+        unlockedSinceExitMs.remove(packageName);
+        activeUnlockedPackage = packageName;
+        activeForegroundPackage = packageName;
+    }
+
+    /**
+     * Cancels a pending authentication (Back, Cancel, or Cooldown lockout).
+     * Leaves the app strictly {@link LockState#LOCKED}.
+     */
+    public synchronized void cancelAuthentication(String packageName) {
+        if (packageName == null || packageName.equals(pendingPackage)) {
+            pendingPackage = null;
+        }
+        if (packageName != null && packageName.equals(activeUnlockedPackage)) {
+            activeUnlockedPackage = null;
+        }
+    }
+
+    /** Global relock triggered when the screen turns off. */
+    public synchronized void onScreenOff() {
+        pendingPackage = null;
+        activeUnlockedPackage = null;
+        activeForegroundPackage = null;
+        unlockedSinceExitMs.clear();
+    }
+
+    public synchronized String getPendingPackage() {
+        return pendingPackage;
+    }
+
+    public synchronized String getActiveUnlockedPackage() {
+        return activeUnlockedPackage;
+    }
+
+    public synchronized String getActiveForegroundPackage() {
+        return activeForegroundPackage;
+    }
+}
