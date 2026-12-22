@@ -7,6 +7,9 @@ on:
     branches: [ "main" ]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -38,3 +41,90 @@ jobs:
         name: app-debug
         path: app/build/outputs/apk/debug/app-debug.apk
         if-no-files-found: error
+
+    # Unsigned; proves that the minified release variant still builds.
+    - name: Build release APK
+      run: gradle :app:assembleRelease --stacktrace
+
+  # Publishes the signed APK that the in-app updater downloads. Runs once per versionName:
+  # bump versionCode and versionName in app/build.gradle to publish an update.
+  release:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: release
+    env:
+      GH_TOKEN: ${{ github.token }}
+      # SHA-256 of the signing certificate (public). Changing it breaks updates for installed apps.
+      EXPECTED_CERT_SHA256: 1e7be5975a9c3e7c277f96623541fcc180800922d94147d7257d6a4f688e778d
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Decide whether to publish
+      id: plan
+      env:
+        KEYSTORE_BASE64: ${{ secrets.APPLOCK_KEYSTORE_BASE64 }}
+      run: |
+        version=$(sed -nE 's/^ *versionName "([0-9.]+)".*/\1/p' app/build.gradle)
+        [ -n "$version" ] || { echo "::error::versionName not found"; exit 1; }
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+        if git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null; then
+          echo "::notice::v$version is already published. Bump versionCode and versionName to release."
+          echo "publish=false" >> "$GITHUB_OUTPUT"
+        elif [ -z "$KEYSTORE_BASE64" ]; then
+          echo "::warning::v$version was NOT published: the APPLOCK_KEYSTORE_BASE64 secret is missing."
+          echo "publish=false" >> "$GITHUB_OUTPUT"
+        else
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+        fi
+
+    - uses: actions/setup-java@v4
+      if: steps.plan.outputs.publish == 'true'
+      with:
+        java-version: '17'
+        distribution: 'temurin'
+
+    - uses: gradle/actions/setup-gradle@v4
+      if: steps.plan.outputs.publish == 'true'
+      with:
+        gradle-version: '8.8'
+
+    - name: Build signed APK
+      if: steps.plan.outputs.publish == 'true'
+      env:
+        KEYSTORE_BASE64: ${{ secrets.APPLOCK_KEYSTORE_BASE64 }}
+        APPLOCK_KEYSTORE_FILE: ${{ runner.temp }}/applock.p12
+        # Not sensitive on its own: the keystore itself exists only in the secret.
+        APPLOCK_KEYSTORE_PASSWORD: applock-release
+      run: |
+        printf '%s' "$KEYSTORE_BASE64" | base64 -di > "$APPLOCK_KEYSTORE_FILE"
+        gradle :app:assembleRelease --stacktrace
+        rm -f "$APPLOCK_KEYSTORE_FILE"
+
+    - name: Verify signature
+      if: steps.plan.outputs.publish == 'true'
+      run: |
+        apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+        "$apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk | tee certs.txt
+        grep -q "SHA-256 digest: $EXPECTED_CERT_SHA256" certs.txt
+
+    - name: Publish release
+      if: steps.plan.outputs.publish == 'true'
+      env:
+        VERSION: ${{ steps.plan.outputs.version }}
+      run: |
+        cp app/build/outputs/apk/release/app-release.apk "AppLock-$VERSION.apk"
+        cat > notes.md <<'EOF'
+        AppLock update.
+
+        Installed a version before signed releases existed (2.1 or older, from the build artifacts)?
+        Android may refuse to install this over it. Turn off AppLock's device admin, uninstall it
+        once, then install this APK. Your PIN and locked-app list will need to be set again.
+        Later updates install in place.
+        EOF
+        gh release create "v$VERSION" "AppLock-$VERSION.apk" --target "$GITHUB_SHA" \
+          --title "AppLock $VERSION" --notes-file notes.md --latest

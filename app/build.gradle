@@ -16,8 +16,26 @@ android {
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // Release builds are signed only when CI provides the keystore (see android_build.yml).
+    // The key must never change: Android refuses updates signed with a different one.
+    def releaseKeystore = System.getenv('APPLOCK_KEYSTORE_FILE')
+    signingConfigs {
+        release {
+            if (releaseKeystore) {
+                storeFile file(releaseKeystore)
+                storeType 'PKCS12'
+                storePassword System.getenv('APPLOCK_KEYSTORE_PASSWORD')
+                keyAlias 'applock'
+                keyPassword System.getenv('APPLOCK_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (releaseKeystore) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
