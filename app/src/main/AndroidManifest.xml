@@ -16,6 +16,7 @@
         tools:ignore="QueryAllPackagesPermission" />
 
     <application
+        android:name=".AppLockApp"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
@@ -106,6 +107,10 @@
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
         </receiver>
+
+        <receiver
+            android:name=".HealthReceiver"
+            android:exported="false" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

@@ -5,147 +5,166 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
-import android.content.SharedPreferences;
-import android.os.Build;
-import android.os.SystemClock;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.accessibility.AccessibilityEvent;
 
-import java.util.Collections;
-import java.util.HashSet;
-import java.util.Set;
+import androidx.core.content.ContextCompat;
 
 /**
- * Event-driven, zero-polling foreground detector powered by {@link AccessibilityService}.
- *
- * Fires instantaneously when a window state changes (&lt;30ms) with virtually zero battery impact:
- * no periodic timer, no UsageStatsManager queries, and no disk reads on hot events (locked apps
- * and settings are cached in memory and updated via {@link SharedPreferences.OnSharedPreferenceChangeListener}).
+ * Event-driven lock engine: reacts to window changes instead of polling. While a protected app is
+ * in front and not unlocked it looks again every second, so a lost event cannot leave it open.
  */
 public class AppLockAccessibilityService extends AccessibilityService {
 
-    private static volatile boolean connected = false;
+    private static final long RECHECK_MS = 1_000L;
+    /** Time for the next screen to come up after the lock screen or the keyguard went away. */
+    private static final long SETTLE_MS = 500L;
 
-    private volatile Set<String> cachedLockedApps = Collections.emptySet();
-    private volatile boolean cachedProtectionEnabled = true;
-    private volatile boolean cachedAntiTamperEnabled = true;
-    private volatile boolean cachedEngineEnabled = true;
-    private volatile long cachedRelockTimeoutMs = AppLockSettings.RELOCK_IMMEDIATE;
+    private static volatile AppLockAccessibilityService instance;
 
-    private BroadcastReceiver screenOffReceiver;
-    private SharedPreferences.OnSharedPreferenceChangeListener prefListener;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable recheck = this::enforceForeground;
+    private final Runnable settle = this::onScreensSettled;
 
-    /** True while the AccessibilityService is actively connected and ready to intercept apps. */
+    private LockRules.Watcher rules;
+    private WindowClassifier classifier;
+    private ForegroundDetector detector;
+    private BroadcastReceiver screenReceiver;
+
+    /** Package in front, including AppLock itself. */
+    private String foreground;
+    /** Last package in front that was not AppLock: what a closing lock screen reveals. */
+    private String lastOtherApp;
+
+    /** True while the service is connected and can see app switches. */
     public static boolean isServiceConnected() {
-        return connected;
+        return instance != null;
+    }
+
+    /** Called when the lock screen went away, in case the app behind it sends no event. */
+    static void onLockScreenClosed() {
+        AppLockAccessibilityService service = instance;
+        if (service != null) {
+            service.scheduleSettle();
+        }
     }
 
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
-        connected = true;
-        refreshCache();
-
-        SharedPreferences prefs = AppLockSettings.prefs(this);
-        prefListener = (sharedPreferences, key) -> refreshCache();
-        prefs.registerOnSharedPreferenceChangeListener(prefListener);
-
-        screenOffReceiver = new BroadcastReceiver() {
+        cleanUp();
+        rules = new LockRules.Watcher(this);
+        classifier = new WindowClassifier(this);
+        detector = new ForegroundDetector(this);
+        screenReceiver = new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
-                if (intent != null && Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
+                if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
+                    handler.removeCallbacks(recheck);
                     LockStateManager.getInstance().onScreenOff();
+                } else {
+                    scheduleSettle();
                 }
             }
         };
         IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_OFF);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(screenOffReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
-        } else {
-            registerReceiver(screenOffReceiver, filter);
-        }
-    }
-
-    private void refreshCache() {
-        cachedProtectionEnabled = AppLockSettings.isProtectionEnabled(this);
-        cachedAntiTamperEnabled = AppLockSettings.isAntiTamperEnabled(this);
-        cachedEngineEnabled = AppLockSettings.isAccessibilityEngineEnabled(this);
-        cachedRelockTimeoutMs = AppLockSettings.getRelockTimeoutMs(this);
-        cachedLockedApps = Collections.unmodifiableSet(new HashSet<>(AppLockSettings.getLockedApps(this)));
+        filter.addAction(Intent.ACTION_SCREEN_ON);
+        filter.addAction(Intent.ACTION_USER_PRESENT);
+        ContextCompat.registerReceiver(this, screenReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED);
+        instance = this;
     }
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
-        if (event == null || event.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+        if (rules == null || event == null || event.getPackageName() == null
+                || event.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             return;
         }
-        if (!cachedProtectionEnabled || !cachedEngineEnabled) {
+        String packageName = event.getPackageName().toString();
+        if (packageName.equals(getPackageName())) {
+            foreground = packageName;
             return;
         }
-        CharSequence pkgSeq = event.getPackageName();
-        if (pkgSeq == null) {
-            return;
+        String className = event.getClassName() == null ? "" : event.getClassName().toString();
+        switch (classifier.classify(packageName, className)) {
+            case IGNORED:
+                return;
+            case AUXILIARY:
+                if (!packageName.equals(foreground) && !isReallyInFront(packageName)) {
+                    return;
+                }
+                break;
+            default:
+                break;
         }
-        String pkg = pkgSeq.toString();
-        if (pkg.isEmpty() || pkg.equals(getPackageName())) {
-            return;
-        }
-        // Ignore transient system UI overlays (status bar / volume panel / keyboard) unless it's
-        // one of the guarded anti-tamper packages.
-        if (isIgnoredSystemPackage(pkg)) {
-            return;
-        }
+        foreground = packageName;
+        lastOtherApp = packageName;
+        enforceForeground();
+    }
 
-        long nowElapsedMs = SystemClock.elapsedRealtime();
-        LockStateManager stateManager = LockStateManager.getInstance();
-        if (stateManager.shouldPromptLock(cachedLockedApps, pkg, getPackageName(),
-                cachedAntiTamperEnabled, nowElapsedMs, cachedRelockTimeoutMs)) {
-            stateManager.markPendingAuth(pkg, nowElapsedMs);
-            if (!LockScreenLauncher.launch(this, pkg)) {
-                stateManager.cancelAuthentication(pkg);
-            }
+    /**
+     * A floating window or dialog of an app that did not seem to be in front. For protected apps
+     * usage data decides; without that permission the safe answer is yes.
+     */
+    private boolean isReallyInFront(String packageName) {
+        if (!rules.get().protects(packageName, getPackageName())) {
+            return false;
+        }
+        String used = ForegroundDetector.hasPermission(this) ? detector.current() : null;
+        return used == null || used.equals(packageName);
+    }
+
+    private void enforceForeground() {
+        handler.removeCallbacks(recheck);
+        if (rules == null || !rules.get().accessibilityEngineEnabled || LockEngine.isKeyguardShowing(this)) {
+            return;
+        }
+        if (LockEngine.enforce(this, rules.get(), foreground)) {
+            handler.postDelayed(recheck, RECHECK_MS);
         }
     }
 
-    private boolean isIgnoredSystemPackage(String pkg) {
-        return "com.android.systemui".equals(pkg)
-                || "android".equals(pkg)
-                || pkg.contains("inputmethod")
-                || pkg.endsWith(".honeyboard");
+    private void scheduleSettle() {
+        handler.removeCallbacks(settle);
+        handler.postDelayed(settle, SETTLE_MS);
+    }
+
+    private void onScreensSettled() {
+        if (getPackageName().equals(foreground) && !AppLockApp.isOwnScreenVisible()
+                && !LockStateManager.getInstance().isLockScreenVisible()) {
+            foreground = lastOtherApp;
+        }
+        enforceForeground();
     }
 
     @Override
     public void onInterrupt() {
-        // Nothing to interrupt.
+        // No feedback to interrupt.
     }
 
     @Override
     public boolean onUnbind(Intent intent) {
-        connected = false;
-        cleanup();
+        cleanUp();
         return super.onUnbind(intent);
     }
 
     @Override
     public void onDestroy() {
-        connected = false;
-        cleanup();
+        cleanUp();
         super.onDestroy();
     }
 
-    private void cleanup() {
-        if (prefListener != null) {
-            try {
-                AppLockSettings.prefs(this).unregisterOnSharedPreferenceChangeListener(prefListener);
-            } catch (Exception ignored) {
-            }
-            prefListener = null;
+    private void cleanUp() {
+        instance = null;
+        handler.removeCallbacksAndMessages(null);
+        if (rules != null) {
+            rules.stop();
+            rules = null;
         }
-        if (screenOffReceiver != null) {
-            try {
-                unregisterReceiver(screenOffReceiver);
-            } catch (Exception ignored) {
-            }
-            screenOffReceiver = null;
+        if (screenReceiver != null) {
+            unregisterReceiver(screenReceiver);
+            screenReceiver = null;
         }
     }
 }

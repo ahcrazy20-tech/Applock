@@ -1,6 +1,5 @@
 package com.ahcrazy.applock;
 
-import android.app.AppOpsManager;
 import android.app.admin.DevicePolicyManager;
 import android.content.Context;
 import android.content.Intent;
@@ -61,7 +60,7 @@ public class MainActivity extends AppCompatActivity {
         btnCheckUpdates.setOnClickListener(v -> AppUpdater.checkForUpdates(this));
 
         btnToggleService.setOnClickListener(v -> PinGate.require(this, () -> {
-            if (!hasUsageStatsPermission() && !AppLockAccessibilityService.isServiceConnected()) {
+            if (!ForegroundDetector.hasPermission(this) && !AppLockAccessibilityService.isServiceConnected()) {
                 Toast.makeText(this, "Please grant Usage Stats or Instant Lock (Accessibility) first", Toast.LENGTH_SHORT).show();
                 openUsageAccessSettings();
                 return;
@@ -98,7 +97,7 @@ public class MainActivity extends AppCompatActivity {
             statusText.setText(R.string.settings_protection_off);
         } else if (instantActive && canDrawOverlays()) {
             statusText.setText("Instant Battery-Saver Lock Active.");
-        } else if (!hasUsageStatsPermission() && !instantActive) {
+        } else if (!ForegroundDetector.hasPermission(this) && !instantActive) {
             statusText.setText("Enable Instant Lock (Accessibility) or Usage Stats permission.");
         } else if (!canDrawOverlays()) {
             statusText.setText("Allow 'Display over other apps' so the lock screen can appear.");
@@ -156,7 +155,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void requestMissingPermissions() {
-        if (!hasUsageStatsPermission()) {
+        if (!ForegroundDetector.hasPermission(this)) {
             openUsageAccessSettings();
             return;
         }
@@ -186,15 +185,5 @@ public class MainActivity extends AppCompatActivity {
 
     private boolean canDrawOverlays() {
         return Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this);
-    }
-
-    private boolean hasUsageStatsPermission() {
-        AppOpsManager appOps = (AppOpsManager) getSystemService(Context.APP_OPS_SERVICE);
-        if (appOps == null) {
-            return false;
-        }
-        int mode = appOps.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS,
-                android.os.Process.myUid(), getPackageName());
-        return mode == AppOpsManager.MODE_ALLOWED;
     }
 }

@@ -33,6 +33,7 @@ public final class LockStateManager {
     private boolean lockScreenVisible = false;
     private String leavingPackage = null;
     private long leavingUntilMs = 0L;
+    private long systemScreensUntilMs = 0L;
     private String activeForegroundPackage = null;
     /** Package -> monotonic elapsedRealtime() timestamp when the user left that unlocked app. */
     private final Map<String, Long> unlockedSinceExitMs = new HashMap<>();
@@ -49,6 +50,9 @@ public final class LockStateManager {
     public synchronized LockState getState(String packageName, long nowElapsedMs, long relockTimeoutMs) {
         if (packageName == null || packageName.isEmpty()) {
             return LockState.LOCKED;
+        }
+        if (nowElapsedMs < systemScreensUntilMs && AppLockPolicy.isAntiTamperPackage(packageName)) {
+            return LockState.UNLOCKED;
         }
         if (packageName.equals(pendingPackage)) {
             // A lock screen that never appeared, or that went away, must not keep the app open.
@@ -121,7 +125,9 @@ public final class LockStateManager {
         if (state == LockState.UNLOCKED) {
             // Bring back as active foreground unlocked app and clear its exit timer.
             unlockedSinceExitMs.remove(foregroundPackage);
-            activeUnlockedPackage = foregroundPackage;
+            if (nowElapsedMs >= systemScreensUntilMs || !AppLockPolicy.isAntiTamperPackage(foregroundPackage)) {
+                activeUnlockedPackage = foregroundPackage;
+            }
             return false;
         }
         return state == LockState.LOCKED;
@@ -167,6 +173,18 @@ public final class LockStateManager {
         lockScreenVisible = visible;
     }
 
+    public synchronized boolean isLockScreenVisible() {
+        return lockScreenVisible;
+    }
+
+    /**
+     * Lets the owner, who just entered the PIN, use the guarded system screens until
+     * {@code untilElapsedMs} or until the screen turns off.
+     */
+    public synchronized void allowSystemScreens(long untilElapsedMs) {
+        systemScreensUntilMs = untilElapsedMs;
+    }
+
     /** The user backed out of the lock screen and is on the way Home; the app stays locked. */
     public synchronized void cancelAndLeave(String packageName, long nowElapsedMs) {
         cancelAuthentication(packageName);
@@ -177,6 +195,7 @@ public final class LockStateManager {
     /** Global relock triggered when the screen turns off. */
     public synchronized void onScreenOff() {
         pendingPackage = null;
+        systemScreensUntilMs = 0L;
         activeUnlockedPackage = null;
         activeForegroundPackage = null;
         unlockedSinceExitMs.clear();

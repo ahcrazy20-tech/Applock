@@ -1,15 +1,16 @@
 package com.ahcrazy.applock;
 
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
-import android.content.pm.ResolveInfo;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.util.Log;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
@@ -25,6 +26,7 @@ import androidx.biometric.BiometricManager;
 import androidx.biometric.BiometricPrompt;
 import androidx.core.content.ContextCompat;
 
+import java.security.GeneralSecurityException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -40,6 +42,9 @@ import java.util.Objects;
  */
 public class UnlockActivity extends AppCompatActivity {
 
+    private static final String TAG = "UnlockActivity";
+    private static final long RETURN_CHECK_MS = 700L;
+
     public static final String EXTRA_LOCKED_PACKAGE = "locked_package";
 
     private final StringBuilder enteredPin = new StringBuilder();
@@ -49,6 +54,7 @@ public class UnlockActivity extends AppCompatActivity {
     private boolean authenticated = false;
     private boolean promptActive = false;
     private boolean verifying = false;
+    private boolean fingerprintsChanged = false;
     private String lockedPackage = null;
 
     private ImageView lockedAppIcon;
@@ -143,6 +149,12 @@ public class UnlockActivity extends AppCompatActivity {
         setKeypadEnabled(!verifying);
 
         boolean hasPin = AppLockSettings.hasPin(this);
+        fingerprintsChanged = false;
+        BiometricKey key = hasPin && systemAuthenticators(true) != 0 ? BiometricKey.open() : null;
+        if (key != null && key.state == BiometricKey.State.INVALIDATED) {
+            fingerprintsChanged = true;
+            statusText.setText(R.string.unlock_fingerprints_changed);
+        }
         int authenticators = systemAuthenticators(hasPin);
         pinSection.setVisibility(hasPin ? View.VISIBLE : View.GONE);
         btnForgotPin.setVisibility(hasPin ? View.VISIBLE : View.GONE);
@@ -170,6 +182,7 @@ public class UnlockActivity extends AppCompatActivity {
     protected void onStop() {
         super.onStop();
         LockStateManager.getInstance().setLockScreenVisible(false);
+        AppLockAccessibilityService.onLockScreenClosed();
         stopCooldownTicker();
         // Before Android 11 the phone-lock prompt is a separate screen that covers this one.
         boolean coveredByPrompt = promptActive && Build.VERSION.SDK_INT < Build.VERSION_CODES.R;
@@ -244,6 +257,7 @@ public class UnlockActivity extends AppCompatActivity {
                 return;
             }
             if (result.status == CredentialVerifier.Status.SUCCESS) {
+                CredentialVerifier.EXECUTOR.execute(BiometricKey::trustCurrentFingerprints);
                 onAuthenticationSuccess();
                 return;
             }
@@ -308,7 +322,7 @@ public class UnlockActivity extends AppCompatActivity {
     private int systemAuthenticators(boolean hasPin) {
         BiometricManager manager = BiometricManager.from(this);
         int strong = BiometricManager.Authenticators.BIOMETRIC_STRONG;
-        if (AppLockSettings.isBiometricEnabled(this)
+        if (AppLockSettings.isBiometricEnabled(this) && !fingerprintsChanged
                 && manager.canAuthenticate(strong) == BiometricManager.BIOMETRIC_SUCCESS) {
             return strong;
         }
@@ -326,6 +340,8 @@ public class UnlockActivity extends AppCompatActivity {
         if (promptActive || authenticators == 0) {
             return;
         }
+        // Without a PIN there is no way to confirm changed fingerprints, so no key is used.
+        BiometricKey key = hasPin ? BiometricKey.open() : null;
         promptActive = true;
         BiometricPrompt prompt = new BiometricPrompt(this, ContextCompat.getMainExecutor(this),
                 new BiometricPrompt.AuthenticationCallback() {
@@ -345,6 +361,10 @@ public class UnlockActivity extends AppCompatActivity {
                     @Override
                     public void onAuthenticationSucceeded(@NonNull BiometricPrompt.AuthenticationResult result) {
                         promptActive = false;
+                        if (key != null && key.state == BiometricKey.State.READY && !provesKeyUse(result)) {
+                            statusText.setText(R.string.unlock_fingerprint_failed);
+                            return;
+                        }
                         // The PIN counter is left alone: a fingerprint says nothing about who typed it.
                         onAuthenticationSuccess();
                     }
@@ -358,15 +378,39 @@ public class UnlockActivity extends AppCompatActivity {
             builder.setNegativeButtonText(getString(hasPin
                     ? R.string.settings_enter_pin : R.string.unlock_cancel_home));
         }
-        prompt.authenticate(builder.build());
+        if (key != null && key.state == BiometricKey.State.READY) {
+            prompt.authenticate(builder.build(), key.crypto);
+        } else {
+            prompt.authenticate(builder.build());
+        }
+    }
+
+    private static boolean provesKeyUse(BiometricPrompt.AuthenticationResult result) {
+        BiometricPrompt.CryptoObject crypto = result.getCryptoObject();
+        if (crypto == null || crypto.getCipher() == null) {
+            return false;
+        }
+        try {
+            return crypto.getCipher().doFinal(new byte[16]).length > 0;
+        } catch (GeneralSecurityException e) {
+            return false;
+        }
     }
 
     private void onAuthenticationSuccess() {
         authenticated = true;
         stopCooldownTicker();
         LockStateManager.getInstance().markAuthenticated(lockedPackage, SystemClock.elapsedRealtime());
-        launchTargetApp();
+        // Closing this screen reveals the app exactly where it was, e.g. an open conversation.
         finish();
+        Context app = getApplicationContext();
+        String target = lockedPackage;
+        uiHandler.postDelayed(() -> {
+            // Some launchers bring back AppLock itself instead of the app behind the lock screen.
+            if (AppLockApp.isOwnScreenVisible()) {
+                bringToFront(app, target);
+            }
+        }, RETURN_CHECK_MS);
     }
 
     private void cancelAndGoHome() {
@@ -383,29 +427,14 @@ public class UnlockActivity extends AppCompatActivity {
         finish();
     }
 
-    private void launchTargetApp() {
-        if (lockedPackage == null || lockedPackage.isEmpty()) {
-            return;
-        }
-        PackageManager pm = getPackageManager();
-        Intent launchIntent = pm.getLaunchIntentForPackage(lockedPackage);
-        if (launchIntent == null) {
-            Intent resolveIntent = new Intent(Intent.ACTION_MAIN);
-            resolveIntent.addCategory(Intent.CATEGORY_LAUNCHER);
-            resolveIntent.setPackage(lockedPackage);
-            List<ResolveInfo> activities = pm.queryIntentActivities(resolveIntent, 0);
-            if (activities != null && !activities.isEmpty()) {
-                launchIntent = new Intent(Intent.ACTION_MAIN);
-                launchIntent.addCategory(Intent.CATEGORY_LAUNCHER);
-                launchIntent.setClassName(lockedPackage, activities.get(0).activityInfo.name);
-            }
-        }
-        if (launchIntent != null) {
-            launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
-                    | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+    private static void bringToFront(Context context, String packageName) {
+        Intent launch = packageName == null
+                ? null : context.getPackageManager().getLaunchIntentForPackage(packageName);
+        if (launch != null) {
             try {
-                startActivity(launchIntent);
-            } catch (Exception ignored) {
+                context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            } catch (RuntimeException e) {
+                Log.w(TAG, "Could not return to " + packageName, e);
             }
         }
     }

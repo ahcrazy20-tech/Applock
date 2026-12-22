@@ -43,8 +43,6 @@
     <string name="btn_device_admin_active">Anti-Uninstall Active</string>
     <string name="btn_battery_unrestricted">Keep Alive (Battery Exemption)</string>
     <string name="notification_title">AppLock is protecting your apps</string>
-    <string name="notification_text_instant">Instant battery-saver mode active</string>
-    <string name="notification_text_standard">Monitoring locked apps</string>
     <string name="device_admin_explanation">Enable Device Admin so AppLock cannot be uninstalled without your approval.</string>
     <string name="credential_wrong_fmt">Wrong (%1$d of %2$d attempts)</string>
     <string name="credential_unreadable">The saved PIN cannot be read on this phone. Your apps stay locked. Use your fingerprint, or tap Forgot PIN to choose a new one.</string>
@@ -71,4 +69,15 @@
     <string name="recovery_code_message">%1$s\n\nWrite this down. The previous code no longer works.</string>
     <string name="recovery_code_saved">I have saved the code</string>
     <string name="done">Done</string>
+    <string name="notification_text">Tap to open AppLock</string>
+    <string name="channel_service">Protection service</string>
+    <string name="channel_alerts">Protection warnings</string>
+    <string name="health_title">AppLock is not protecting your apps</string>
+    <string name="problem_no_pin">Create a PIN first.</string>
+    <string name="problem_protection_off">Protection is turned off.</string>
+    <string name="problem_no_detection">AppLock cannot see which app is open. Turn on Instant Lock or Usage Access.</string>
+    <string name="problem_no_overlay">AppLock may not show the lock screen. Allow it to display over other apps.</string>
+    <string name="problem_service_stopped">Your phone stopped AppLock. Open it to start protection again.</string>
+    <string name="unlock_fingerprints_changed">The fingerprints on this phone changed. Enter your PIN once to trust them.</string>
+    <string name="unlock_fingerprint_failed">That did not work. Try again or enter your PIN.</string>
 </resources>

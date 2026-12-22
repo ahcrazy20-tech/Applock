@@ -131,4 +131,16 @@ public class LockStateManagerTest {
         assertFalse(manager.shouldPromptLock(locked(), CHAT, OWN, false, 5_300L, 0L));
         assertTrue(manager.shouldPromptLock(locked(), CHAT, OWN, false, 5_900L, 0L));
     }
+
+    @Test
+    public void ownersSystemScreenPassEndsWithTimeOrScreenOff() {
+        LockStateManager manager = new LockStateManager();
+        manager.allowSystemScreens(10_000L);
+        assertFalse(manager.shouldPromptLock(locked(), "com.android.settings", OWN, true, 5_000L, 0L));
+        assertTrue("only system screens", manager.shouldPromptLock(locked(), CHAT, OWN, true, 5_100L, 0L));
+        assertTrue(manager.shouldPromptLock(locked(), "com.android.settings", OWN, true, 10_500L, 0L));
+        manager.allowSystemScreens(90_000L);
+        manager.onScreenOff();
+        assertTrue(manager.shouldPromptLock(locked(), "com.android.settings", OWN, true, 11_000L, 0L));
+    }
 }

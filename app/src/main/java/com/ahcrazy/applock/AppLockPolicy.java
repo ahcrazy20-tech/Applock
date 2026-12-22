@@ -25,6 +25,10 @@ public final class AppLockPolicy {
         set.add("com.google.android.packageinstaller");
         set.add("com.android.packageinstaller");
         set.add("com.samsung.android.packageinstaller");
+        // Samsung splits these screens out of the Settings app.
+        set.add("com.samsung.accessibility");
+        set.add("com.samsung.android.lool");
+        set.add("com.samsung.android.sm");
         set.add("com.miui.securitycenter");
         set.add("com.coloros.safecenter");
         set.add("com.oplus.safecenter");
