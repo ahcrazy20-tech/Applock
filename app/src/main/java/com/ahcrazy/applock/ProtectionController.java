@@ -19,6 +19,7 @@ final class ProtectionController {
         if (enabled) {
             return startService(context);
         }
+        HealthReceiver.cancel(context);
         context.stopService(new Intent(context, AppLockService.class));
         return true;
     }
@@ -29,6 +30,7 @@ final class ProtectionController {
     }
 
     private static boolean startService(Context context) {
+        HealthReceiver.schedule(context);
         try {
             ContextCompat.startForegroundService(context, new Intent(context, AppLockService.class));
             return true;
