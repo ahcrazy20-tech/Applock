@@ -1,5 +1,6 @@
 package com.ahcrazy.applock;
 
+import android.app.AppOpsManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -144,6 +145,9 @@ public class AccessibilityEngineTest {
     @Test
     public void healthCheckNamesWhatIsMissing() {
         service.onDestroy();
+        Shadows.shadowOf(context.getSystemService(AppOpsManager.class)).setMode(
+                AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(),
+                context.getPackageName(), AppOpsManager.MODE_IGNORED);
         assertTrue(ProtectionHealth.check(context).contains(ProtectionHealth.Problem.NO_PIN));
         assertTrue(ProtectionHealth.check(context).contains(ProtectionHealth.Problem.NO_DETECTION));
         assertEquals(LockStateManager.LockState.LOCKED,
