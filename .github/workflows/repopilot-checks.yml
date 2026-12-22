@@ -18,6 +18,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
+      - name: Download dependencies
+        # Maven Central sometimes limits shared runners (HTTP 429), so one more try.
+        run: gradle :app:compileDebugUnitTestJavaWithJavac || (sleep 60; gradle :app:compileDebugUnitTestJavaWithJavac)
       - name: Unit tests and Android lint
         run: |
           if [ -s gradle/wrapper/gradle-wrapper.jar ]; then

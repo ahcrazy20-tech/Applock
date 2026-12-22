@@ -102,6 +102,8 @@ public class ScreensTest {
             installed.packageName = activity.packageName;
             installed.applicationInfo = activity.applicationInfo;
             Shadows.shadowOf(context.getPackageManager()).installPackage(installed);
+            Shadows.shadowOf(context.getPackageManager()).setApplicationIcon(
+                    activity.packageName, context.getDrawable(android.R.drawable.sym_def_app_icon));
             Shadows.shadowOf(context.getPackageManager()).addResolveInfoForIntent(
                     new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), info);
         }
