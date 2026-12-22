@@ -12,6 +12,11 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- Restarts protection after the phone ended AppLock; Android refuses it from inexact alarms. -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM"
+        tools:ignore="ExactAlarm" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"
+        android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
 
@@ -147,6 +152,10 @@
 
         <receiver
             android:name=".HealthReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".ReviveReceiver"
             android:exported="false" />
 
         <!-- Handles the "Lock" button of its own notification; installs reach it through AppLockService. -->

@@ -2,6 +2,7 @@ package com.ahcrazy.applock;
 
 import android.Manifest;
 import android.annotation.SuppressLint;
+import android.app.ActivityManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
@@ -70,6 +71,23 @@ public class MainActivity extends BaseActivity {
             ProtectionController.startIfEnabled(this);
         }
         refresh();
+        hideFromOpenApps();
+    }
+
+    /**
+     * Once protection runs, AppLock leaves the open-apps screen, so neither "Close all" nor a swipe
+     * can end it. During the setup it stays there, to come back to from the phone's settings.
+     */
+    private void hideFromOpenApps() {
+        boolean hide = AppLockSettings.hasPin(this) && ProtectionHealth.check(this).stream()
+                .allMatch(problem -> problem == ProtectionHealth.Problem.SERVICE_STOPPED);
+        for (ActivityManager.AppTask task : getSystemService(ActivityManager.class).getAppTasks()) {
+            ActivityManager.RecentTaskInfo info = task.getTaskInfo();
+            if (info != null && info.baseIntent.getComponent() != null
+                    && MainActivity.class.getName().equals(info.baseIntent.getComponent().getClassName())) {
+                task.setExcludeFromRecents(hide);
+            }
+        }
     }
 
     private void openSecure(Class<?> screen) {

@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Locked apps must stay locked after AppLock is closed from outside: swiped away in the open-apps
 # screen, killed by the phone, or stopped with the "Stop" button of the active-apps list.
-# Runs against a connected emulator on which adb root works. Usage: survival-test.sh [max seconds]
+# Runs against a connected emulator on which adb root works. 
+# Usage: survival-test.sh usage|accessibility [max seconds]
 set -u
-MAX=${1:-100}
+engine=$1
+MAX=${2:-100}
 PKG=com.ahcrazy.applock
 LOCKED=com.android.settings
 SERVICE=$PKG/$PKG.AppLockAccessibilityService
@@ -52,24 +54,22 @@ swipe_away() {
 kill_process() { adb shell kill -9 $(pids); }
 stop_button() { adb shell cmd activity stop-app $PKG; }
 
-for engine in usage accessibility; do
-  for how in swipe_away kill_process stop_button; do
-    echo "== $engine, $how"
-    prepare $engine
-    if ! locked; then echo "RESULT $engine $how: NOT LOCKED BEFORE THE TEST ($(front))"; failed=1; continue; fi
-    home
-    before=$(pids)
-    start=$SECONDS
-    $how
-    result="NOT LOCKED within $MAX s"
-    while [ $((SECONDS - start)) -lt "$MAX" ]; do
-      if locked; then result="locked after $((SECONDS - start)) s"; break; fi
-    done
-    case $result in NOT*) failed=1;; esac
-    echo "RESULT $engine $how: $result; process $before -> $(pids)"
-    echo "  accessibility setting: $(adb shell settings get secure enabled_accessibility_services)"
-    adb shell dumpsys activity services $PKG | grep -E 'ServiceRecord|isForeground' | sed 's/^/  /'
+for how in swipe_away kill_process stop_button; do
+  echo "== $engine, $how"
+  prepare $engine
+  if ! locked; then echo "RESULT $engine $how: NOT LOCKED BEFORE THE TEST ($(front))"; failed=1; continue; fi
+  home
+  before=$(pids)
+  start=$SECONDS
+  $how
+  result="NOT LOCKED within $MAX s"
+  while [ $((SECONDS - start)) -lt "$MAX" ]; do
+    if locked; then result="locked after $((SECONDS - start)) s"; break; fi
   done
+  case $result in NOT*) failed=1;; esac
+  echo "RESULT $engine $how: $result; process $before -> $(pids)"
+  echo "  accessibility setting: $(adb shell settings get secure enabled_accessibility_services)"
+  adb shell dumpsys activity services $PKG | grep -E 'ServiceRecord|isForeground' | sed 's/^/  /'
 done
 adb logcat -d -v time | grep -E 'AppLockService|ProtectionController|ForegroundService.*applock|FATAL|WATCHDOG' | tail -n 60
 exit $failed

@@ -41,6 +41,7 @@ public class AppLockService extends Service {
     private final Runnable tick = this::onTick;
     private volatile boolean screenOn = true;
     private long nextHealthCheckMs;
+    private long lastPushMs = -HEALTH_CHECK_MS;
 
     private LockRules.Watcher rules;
     private ForegroundDetector detector;
@@ -79,6 +80,7 @@ public class AppLockService extends Service {
                 if (!screenOn) {
                     LockStateManager.getInstance().onScreenOff();
                 }
+                ReviveReceiver.arm(context);
                 schedule(0L);
             }
         };
@@ -90,6 +92,7 @@ public class AppLockService extends Service {
         newAppReceiver = new NewAppReceiver();
         ContextCompat.registerReceiver(this, newAppReceiver, NewAppReceiver.installFilter(),
                 ContextCompat.RECEIVER_NOT_EXPORTED);
+        ReviveReceiver.arm(this);
         schedule(0L);
     }
 
@@ -98,12 +101,22 @@ public class AppLockService extends Service {
         try {
             startForeground(NOTIFICATION_ID, buildNotification());
         } catch (RuntimeException e) {
-            // Android 12+ can refuse a restart from the background; HealthReceiver tries again.
+            // Android 12+ can refuse a restart from the background, but not one from the alarm.
             Log.e(TAG, "Foreground start refused", e);
+            ReviveReceiver.armNow(this);
             stopSelf();
             return START_NOT_STICKY;
         }
         return START_STICKY;
+    }
+
+    /** AppLock was swiped away in the open-apps screen. Many phones end the process right after. */
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        super.onTaskRemoved(rootIntent);
+        if (AppLockSettings.isProtectionEnabled(this)) {
+            ReviveReceiver.armNow(this);
+        }
     }
 
     private void schedule(long delayMs) {
@@ -125,9 +138,14 @@ public class AppLockService extends Service {
         LockRules current = rules.get();
         boolean accessibilityWorks = current.accessibilityEngineEnabled
                 && AppLockAccessibilityService.isServiceConnected();
+        long pushMs = accessibilityWorks ? HEALTH_CHECK_MS : ReviveReceiver.PUSH_MS;
+        if (now - lastPushMs >= pushMs) {
+            lastPushMs = now;
+            ReviveReceiver.arm(this);
+        }
         if (accessibilityWorks) {
             // The other engine is told about every app switch and calls wake() when it stops.
-            schedule(nextHealthCheckMs - now);
+            schedule(Math.min(nextHealthCheckMs, lastPushMs + pushMs) - now);
             return;
         }
         if (LockEngine.isKeyguardShowing(this)) {

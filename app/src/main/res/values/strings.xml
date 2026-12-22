@@ -111,7 +111,7 @@
     <string name="step_notifications_title">Allow notifications</string>
     <string name="step_notifications_desc">AppLock can then warn you when protection stops.</string>
     <string name="step_battery_title">Keep AppLock running</string>
-    <string name="step_battery_desc">Stops the phone from closing AppLock to save battery.</string>
+    <string name="step_battery_desc">Without this the phone may end AppLock, and your apps stay open until it is back.</string>
     <string name="step_admin_title">Block uninstalling</string>
     <string name="step_action">Set up</string>
     <string name="disclosure_title">Instant Lock and your privacy</string>
