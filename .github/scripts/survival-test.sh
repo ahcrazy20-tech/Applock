@@ -45,6 +45,8 @@ prepare() {
   until adb shell dumpsys activity services $PKG | grep -q isForeground=true; do
     [ $((SECONDS - started)) -lt 60 ] || { echo "  protection did not start: $(front)"; break; }
     sleep 1
+    # The end of the test runner can still take the app down right after it was opened.
+    [ -n "$(pids)" ] || adb shell am start -n $PKG/.MainActivity > /dev/null
   done
   echo "  protection started after $((SECONDS - started)) s"
   sleep 3
