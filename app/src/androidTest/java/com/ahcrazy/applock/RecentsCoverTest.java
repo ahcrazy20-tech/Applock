@@ -192,6 +192,31 @@ public class RecentsCoverTest {
         waitFor("cover gone at home", () -> RecentsGuard.shown.isEmpty());
     }
 
+    /** Right after its first start the launcher puts a tip over the cards, sooner or later. */
+    @Test
+    public void previewIsCoveredWhileTheLauncherShowsItsFirstTips() throws Exception {
+        String launcher = context.getPackageManager().resolveActivity(new Intent(Intent.ACTION_MAIN)
+                .addCategory(Intent.CATEGORY_HOME), 0).activityInfo.packageName;
+        StringBuilder missed = new StringBuilder();
+        for (int round = 0; round < 6; round++) {
+            automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME);
+            shell("pm clear " + launcher);
+            SystemClock.sleep(4000);
+            context.startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CONTACTS)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            SystemClock.sleep(2000);
+            automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_RECENTS);
+            SystemClock.sleep(6000);
+            Log.i(TAG, "First tips, round " + round + ": covered " + lockedCovered() + ", "
+                    + RecentsGuard.lastResult());
+            if (!lockedCovered()) {
+                missed.append(round).append(' ');
+                dump("first-tips-" + round);
+            }
+        }
+        assertEquals("rounds without a cover", "", missed.toString());
+    }
+
     @Test
     public void lockScreenComesUpOverALockedApp() throws Exception {
         AppLockSettings.setPin(context, "2580");
