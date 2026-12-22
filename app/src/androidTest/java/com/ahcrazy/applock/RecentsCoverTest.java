@@ -198,6 +198,7 @@ public class RecentsCoverTest {
         String launcher = context.getPackageManager().resolveActivity(new Intent(Intent.ACTION_MAIN)
                 .addCategory(Intent.CATEGORY_HOME), 0).activityInfo.packageName;
         StringBuilder missed = new StringBuilder();
+        int unopened = 0;
         for (int round = 0; round < 6; round++) {
             automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME);
             shell("pm clear " + launcher);
@@ -205,7 +206,12 @@ public class RecentsCoverTest {
             context.startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CONTACTS)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             SystemClock.sleep(2000);
-            openRecents(launcher);
+            if (!openRecents(launcher)) {
+                // Nothing to check in this round, so it is done again.
+                assertTrue("The open-apps screen does not open", ++unopened < 4);
+                round--;
+                continue;
+            }
             SystemClock.sleep(4000);
             Log.i(TAG, "First tips, round " + round + ": covered " + lockedCovered() + ", "
                     + RecentsGuard.lastResult());
@@ -218,20 +224,20 @@ public class RecentsCoverTest {
     }
 
     /** A launcher that is only just starting can miss the button, which says nothing about covers. */
-    private void openRecents(String launcher) {
+    private boolean openRecents(String launcher) {
         for (int press = 0; press < 3; press++) {
             automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_RECENTS);
             long end = SystemClock.uptimeMillis() + 6_000L;
             while (SystemClock.uptimeMillis() < end) {
                 if (isRecentsOpen(launcher)) {
-                    return;
+                    return true;
                 }
                 SystemClock.sleep(200);
             }
             Log.i(TAG, "The open-apps screen did not open, press " + press);
         }
         dump("recents-not-open");
-        throw new AssertionError("The open-apps screen does not open");
+        return false;
     }
 
     private boolean isRecentsOpen(String launcher) {
