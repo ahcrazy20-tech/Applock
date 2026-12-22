@@ -32,6 +32,7 @@ public class AppLockService extends Service {
     /** Behind the phone's own lock screen; unlocking the phone wakes the loop at once. */
     private static final long KEYGUARD_MS = 2_000L;
     private static final long HEALTH_CHECK_MS = 60_000L;
+    private static final long FIRST_HEALTH_CHECK_MS = 10_000L;
 
     private static volatile AppLockService instance;
 
@@ -41,6 +42,7 @@ public class AppLockService extends Service {
     private final Runnable tick = this::onTick;
     private volatile boolean screenOn = true;
     private long nextHealthCheckMs;
+    private long lastPushMs = -HEALTH_CHECK_MS;
 
     private LockRules.Watcher rules;
     private ForegroundDetector detector;
@@ -70,6 +72,8 @@ public class AppLockService extends Service {
         workerThread.start();
         worker = new Handler(workerThread.getLooper());
         rules = new LockRules.Watcher(this, AppLockService::wake);
+        // After a restart Android needs a moment to connect the accessibility engine again.
+        nextHealthCheckMs = android.os.SystemClock.elapsedRealtime() + FIRST_HEALTH_CHECK_MS;
         instance = this;
 
         screenReceiver = new BroadcastReceiver() {
@@ -79,6 +83,7 @@ public class AppLockService extends Service {
                 if (!screenOn) {
                     LockStateManager.getInstance().onScreenOff();
                 }
+                ReviveReceiver.arm(context);
                 schedule(0L);
             }
         };
@@ -90,6 +95,7 @@ public class AppLockService extends Service {
         newAppReceiver = new NewAppReceiver();
         ContextCompat.registerReceiver(this, newAppReceiver, NewAppReceiver.installFilter(),
                 ContextCompat.RECEIVER_NOT_EXPORTED);
+        ReviveReceiver.arm(this);
         schedule(0L);
     }
 
@@ -98,12 +104,22 @@ public class AppLockService extends Service {
         try {
             startForeground(NOTIFICATION_ID, buildNotification());
         } catch (RuntimeException e) {
-            // Android 12+ can refuse a restart from the background; HealthReceiver tries again.
+            // Android 12+ can refuse a restart from the background, but not one from the alarm.
             Log.e(TAG, "Foreground start refused", e);
+            ReviveReceiver.armNow(this);
             stopSelf();
             return START_NOT_STICKY;
         }
         return START_STICKY;
+    }
+
+    /** AppLock was swiped away in the open-apps screen. Many phones end the process right after. */
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        super.onTaskRemoved(rootIntent);
+        if (AppLockSettings.isProtectionEnabled(this)) {
+            ReviveReceiver.armNow(this);
+        }
     }
 
     private void schedule(long delayMs) {
@@ -125,9 +141,14 @@ public class AppLockService extends Service {
         LockRules current = rules.get();
         boolean accessibilityWorks = current.accessibilityEngineEnabled
                 && AppLockAccessibilityService.isServiceConnected();
+        long pushMs = accessibilityWorks ? ReviveReceiver.PUSH_IDLE_MS : ReviveReceiver.PUSH_POLLING_MS;
+        if (now - lastPushMs >= pushMs) {
+            lastPushMs = now;
+            ReviveReceiver.arm(this);
+        }
         if (accessibilityWorks) {
             // The other engine is told about every app switch and calls wake() when it stops.
-            schedule(nextHealthCheckMs - now);
+            schedule(Math.min(nextHealthCheckMs, lastPushMs + pushMs) - now);
             return;
         }
         if (LockEngine.isKeyguardShowing(this)) {

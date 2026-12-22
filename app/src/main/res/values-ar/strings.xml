@@ -62,6 +62,7 @@
     <string name="problem_no_pin">اعمل رقم سري الأول.</string>
     <string name="problem_protection_off">الحماية مقفولة.</string>
     <string name="problem_no_detection">AppLock مش قادر يعرف أنهي تطبيق مفتوح. شغّل القفل الفوري أو الوصول لبيانات الاستخدام.</string>
+    <string name="problem_engine_stopped">الموبايل وقّف القفل الفوري. اقفله وشغّله تاني من إعدادات إمكانية الوصول، أو اسمح بالوصول لبيانات الاستخدام عشان AppLock ما يعتمدش عليه لوحده.</string>
     <string name="problem_no_overlay">AppLock مش هيقدر يعرض شاشة القفل. اسمح له يظهر فوق التطبيقات.</string>
     <string name="problem_service_stopped">الموبايل وقّف AppLock. افتحه عشان الحماية ترجع.</string>
     <string name="credential_wrong_fmt">غلط (محاولة %1$d من %2$d)</string>
@@ -112,7 +113,9 @@
     <string name="step_notifications_title">اسمح بالإشعارات</string>
     <string name="step_notifications_desc">عشان AppLock ينبهك لو الحماية وقفت.</string>
     <string name="step_battery_title">خلي AppLock شغال</string>
-    <string name="step_battery_desc">بيمنع الموبايل يقفل AppLock عشان يوفر البطارية.</string>
+    <string name="step_battery_desc">من غيره الموبايل ممكن يقفل AppLock، وتطبيقاتك تفضل مفتوحة لحد ما يرجع.</string>
+    <string name="step_backup_title">ضيف طريقة قفل احتياطية</string>
+    <string name="step_backup_desc">اسمح بالوصول لبيانات الاستخدام. لو الموبايل وقّف القفل الفوري، AppLock هيكمّل بيها.</string>
     <string name="step_admin_title">امنع مسح التطبيق</string>
     <string name="step_action">جهّز</string>
     <string name="disclosure_title">القفل الفوري وخصوصيتك</string>
