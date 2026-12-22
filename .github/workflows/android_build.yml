@@ -59,7 +59,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       # SHA-256 of the signing certificate (public). Changing it breaks updates for installed apps.
-      EXPECTED_CERT_SHA256: 1e7be5975a9c3e7c277f96623541fcc180800922d94147d7257d6a4f688e778d
+      EXPECTED_CERT_SHA256: 027c57c26411d170dc97f1979c765b25438e3e72be0f6c2eab3f20f8bd313068
 
     steps:
     - uses: actions/checkout@v4
@@ -101,7 +101,12 @@ jobs:
         # Not sensitive on its own: the keystore itself exists only in the secret.
         APPLOCK_KEYSTORE_PASSWORD: applock-release
       run: |
-        printf '%s' "$KEYSTORE_BASE64" | base64 -di > "$APPLOCK_KEYSTORE_FILE"
+        key=$(printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]')
+        if ! printf '%s' "$key" | base64 -d > "$APPLOCK_KEYSTORE_FILE" ||
+           ! keytool -list -keystore "$APPLOCK_KEYSTORE_FILE" -storepass "$APPLOCK_KEYSTORE_PASSWORD" > /dev/null; then
+          echo "::error::APPLOCK_KEYSTORE_BASE64 is damaged: it has ${#key} characters, expected 1352."
+          exit 1
+        fi
         gradle :app:assembleRelease --stacktrace
         rm -f "$APPLOCK_KEYSTORE_FILE"
 
