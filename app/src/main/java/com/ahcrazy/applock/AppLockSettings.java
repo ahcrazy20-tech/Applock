@@ -8,6 +8,10 @@ import android.util.Log;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatDelegate;
 
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
 import java.io.File;
 import java.util.Collections;
 import java.util.HashMap;
@@ -63,8 +67,18 @@ public final class AppLockSettings {
     private static final String KEY_SCHEDULE_ENABLED = "schedule_enabled";
     private static final String KEY_SCHEDULE_START = "schedule_start";
     private static final String KEY_SCHEDULE_END = "schedule_end";
+    private static final String KEY_AUTO_UPDATE = "settings_auto_update_check";
+    private static final String KEY_LAST_UPDATE_CHECK = "last_update_check_ms";
     private static final String KEY_ACCENT = "theme_accent";
     private static final String KEY_NIGHT_MODE = "theme_night_mode";
+
+    /** What a backup holds. Credentials and the master switch are left out on purpose. */
+    private static final String[] BACKUP_KEYS = {
+            KEY_LOCKED_APPS, KEY_BIOMETRIC_ENABLED, KEY_RELOCK_TIMEOUT_MS, KEY_ANTI_TAMPER_ENABLED,
+            KEY_SHUFFLED_KEYPAD, KEY_ACCESSIBILITY_ENGINE_ENABLED, KEY_HIDE_NOTIFICATIONS,
+            KEY_NEW_APP_PROMPT, KEY_RELOCK_BY_APP, KEY_SCHEDULE_ENABLED, KEY_SCHEDULE_START,
+            KEY_SCHEDULE_END, KEY_AUTO_UPDATE, KEY_ACCENT, KEY_NIGHT_MODE
+    };
 
     /** Relock policy constants. */
     public static final long RELOCK_IMMEDIATE = 0L;
@@ -423,5 +437,66 @@ public final class AppLockSettings {
 
     static void setNightMode(Context context, int mode) {
         prefs(context).edit().putInt(KEY_NIGHT_MODE, mode).apply();
+    }
+
+    static boolean isAutoUpdateCheckEnabled(Context context) {
+        return prefs(context).getBoolean(KEY_AUTO_UPDATE, true);
+    }
+
+    static void setAutoUpdateCheckEnabled(Context context, boolean enabled) {
+        prefs(context).edit().putBoolean(KEY_AUTO_UPDATE, enabled).apply();
+    }
+
+    static long getLastUpdateCheckMs(Context context) {
+        return prefs(context).getLong(KEY_LAST_UPDATE_CHECK, 0L);
+    }
+
+    static void setLastUpdateCheckMs(Context context, long timeMs) {
+        prefs(context).edit().putLong(KEY_LAST_UPDATE_CHECK, timeMs).apply();
+    }
+
+    // ----------------------------------------------------------------------------------- backup
+
+    static JSONObject exportSettings(Context context) throws JSONException {
+        Map<String, ?> all = prefs(context).getAll();
+        JSONObject settings = new JSONObject();
+        for (String key : BACKUP_KEYS) {
+            Object value = all.get(key);
+            if (value instanceof Set) {
+                settings.put(key, new JSONArray((Set<?>) value));
+            } else if (value instanceof Long) {
+                // Marked, because JSON does not tell a small long from an int.
+                settings.put(key, value + "L");
+            } else if (value != null) {
+                settings.put(key, value);
+            }
+        }
+        return settings;
+    }
+
+    /** Applies all known settings of a backup at once, or none when one of them is malformed. */
+    static void importSettings(Context context, JSONObject settings) throws JSONException {
+        SharedPreferences.Editor editor = prefs(context).edit();
+        for (String key : BACKUP_KEYS) {
+            Object value = settings.opt(key);
+            if (value instanceof JSONArray) {
+                Set<String> items = new HashSet<>();
+                for (int i = 0; i < ((JSONArray) value).length(); i++) {
+                    items.add(((JSONArray) value).getString(i));
+                }
+                editor.putStringSet(key, items);
+            } else if (value instanceof String) {
+                try {
+                    editor.putLong(key, Long.parseLong(((String) value).replace("L", "")));
+                } catch (NumberFormatException e) {
+                    throw new JSONException("Malformed " + key);
+                }
+            } else if (value instanceof Boolean) {
+                editor.putBoolean(key, (Boolean) value);
+            } else if (value instanceof Integer) {
+                editor.putInt(key, (Integer) value);
+            }
+        }
+        editor.commit();
     }
 }

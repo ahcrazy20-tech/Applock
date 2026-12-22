@@ -25,6 +25,8 @@ import java.util.Set;
 /** Shows whether protection really works and walks the owner through what is still missing. */
 public class MainActivity extends BaseActivity {
 
+    static final String EXTRA_CHECK_UPDATES = "check_updates";
+
     private ViewGroup steps;
 
     @Override
@@ -36,6 +38,9 @@ public class MainActivity extends BaseActivity {
         findViewById(R.id.btnSettings).setOnClickListener(v -> openSecure(SettingsActivity.class));
         findViewById(R.id.btnCheckUpdates).setOnClickListener(v -> AppUpdater.checkForUpdates(this));
         findViewById(R.id.btnToggle).setOnClickListener(v -> PinGate.require(this, this::toggleProtection));
+        if (savedInstanceState == null && getIntent().getBooleanExtra(EXTRA_CHECK_UPDATES, false)) {
+            AppUpdater.checkForUpdates(this);
+        }
     }
 
     @Override

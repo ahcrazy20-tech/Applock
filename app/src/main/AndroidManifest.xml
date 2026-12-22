@@ -101,6 +101,17 @@
         </service>
 
         <service
+            android:name=".LockNowTile"
+            android:exported="true"
+            android:icon="@drawable/ic_lock"
+            android:label="@string/tile_lock_now"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
             android:name=".NotificationHider"
             android:exported="true"
             android:label="@string/settings_hide_notifications"

@@ -3,31 +3,57 @@ package com.ahcrazy.applock;
 import android.Manifest;
 import android.app.TimePickerDialog;
 import android.app.admin.DevicePolicyManager;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.text.InputType;
 import android.text.format.DateFormat;
+import android.util.Log;
 import android.view.View;
+import android.widget.EditText;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.app.ActivityCompat;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.materialswitch.MaterialSwitch;
 
+import org.json.JSONException;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.security.GeneralSecurityException;
 import java.util.Calendar;
+import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 
 /** AppLock settings. Reached through {@link PinGate} and closed again when it leaves the screen. */
 public class SettingsActivity extends SecureActivity {
 
+    private static final String TAG = "SettingsActivity";
     private static final int REQUEST_CAMERA = 1;
+    private static final int MAX_BACKUP_BYTES = 1024 * 1024;
 
     private interface Toggle {
         void set(boolean enabled);
     }
+
+    private final ActivityResultLauncher<String> createBackup = registerForActivityResult(
+            new ActivityResultContracts.CreateDocument("application/json"), this::writeBackup);
+    private final ActivityResultLauncher<String[]> openBackup = registerForActivityResult(
+            new ActivityResultContracts.OpenDocument(), this::readBackup);
+    private String backupPassword;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -55,6 +81,17 @@ public class SettingsActivity extends SecureActivity {
                             AppLockSettings.setAccent(this, which);
                             recreate();
                         }));
+        findViewById(R.id.backupRow).setOnClickListener(v ->
+                askPassword(R.string.backup_title, R.string.backup_password_new, password -> {
+                    backupPassword = password;
+                    AdminSession.keepForPicker();
+                    createBackup.launch("applock-backup.json");
+                }));
+        findViewById(R.id.restoreRow).setOnClickListener(v -> {
+            AdminSession.keepForPicker();
+            openBackup.launch(new String[]{"*/*"});
+        });
+        findViewById(R.id.reportRow).setOnClickListener(v -> copyReport());
         showRows();
 
         bind(R.id.biometricSwitch, AppLockSettings.isBiometricEnabled(this),
@@ -68,6 +105,8 @@ public class SettingsActivity extends SecureActivity {
         bind(R.id.adminSwitch, AppLockDeviceAdminReceiver.isAdminActive(this), this::setAdmin);
         bind(R.id.newAppSwitch, AppLockSettings.isNewAppPromptEnabled(this),
                 on -> AppLockSettings.setNewAppPromptEnabled(this, on));
+        bind(R.id.autoUpdateSwitch, AppLockSettings.isAutoUpdateCheckEnabled(this),
+                on -> AppLockSettings.setAutoUpdateCheckEnabled(this, on));
         bind(R.id.hideNotificationsSwitch, AppLockSettings.isHideNotificationsEnabled(this)
                 && NotificationHider.hasPermission(this), this::setHideNotifications);
         bind(R.id.photoSwitch, AppLockSettings.isIntruderPhotoEnabled(this)
@@ -110,6 +149,9 @@ public class SettingsActivity extends SecureActivity {
                 ? getString(R.string.schedule_hours, clock(schedule.startMinute), clock(schedule.endMinute))
                 : getText(R.string.schedule_always));
         showRow(R.id.attemptsRow, R.string.attempts_title, getText(R.string.attempts_desc));
+        showRow(R.id.backupRow, R.string.backup_title, getText(R.string.backup_desc));
+        showRow(R.id.restoreRow, R.string.restore_title, getText(R.string.restore_desc));
+        showRow(R.id.reportRow, R.string.report_title, getText(R.string.report_desc));
         showRow(R.id.nightRow, R.string.settings_night, getText(Appearance.NIGHT_NAMES[nightIndex()]));
         showRow(R.id.accentRow, R.string.settings_accent,
                 getText(Appearance.ACCENT_NAMES[AppLockSettings.getAccent(this)]));
@@ -195,6 +237,104 @@ public class SettingsActivity extends SecureActivity {
         if (enabled && !IntruderCamera.hasPermission(this)) {
             ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.CAMERA}, REQUEST_CAMERA);
         }
+    }
+
+    private void askPassword(int title, int message, Consumer<String> listener) {
+        EditText input = new EditText(this);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        input.setHint(R.string.backup_password);
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(title)
+                .setMessage(message)
+                .setView(PinGate.padded(input))
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.settings_verify_pin, (dialog, which) -> {
+                    String password = input.getText().toString();
+                    if (password.length() < SettingsBackup.MIN_PASSWORD_LENGTH) {
+                        toast(R.string.backup_password_short);
+                    } else {
+                        listener.accept(password);
+                    }
+                })
+                .show();
+    }
+
+    private void toast(int message) {
+        Toast.makeText(getApplicationContext(), message, Toast.LENGTH_LONG).show();
+    }
+
+    private void writeBackup(@Nullable Uri target) {
+        String password = backupPassword;
+        backupPassword = null;
+        if (target == null) {
+            return;
+        }
+        if (password == null) {
+            toast(R.string.backup_failed); // Android restarted AppLock while the picker was open.
+            return;
+        }
+        Context app = getApplicationContext();
+        int[] message = {R.string.backup_failed};
+        CredentialVerifier.runInBackground(() -> {
+            try (OutputStream out = app.getContentResolver().openOutputStream(target)) {
+                if (out != null) {
+                    out.write(SettingsBackup.create(app, password));
+                    message[0] = R.string.backup_saved;
+                }
+            } catch (IOException | GeneralSecurityException | JSONException | RuntimeException e) {
+                Log.w(TAG, "Backup failed", e);
+            }
+        }, () -> toast(message[0]));
+    }
+
+    private void readBackup(@Nullable Uri source) {
+        if (source == null) {
+            return;
+        }
+        Context app = getApplicationContext();
+        askPassword(R.string.restore_title, R.string.restore_password, password -> {
+            int[] message = {R.string.restore_done};
+            CredentialVerifier.runInBackground(() -> {
+                try (InputStream in = app.getContentResolver().openInputStream(source)) {
+                    SettingsBackup.restore(app, readLimited(in), password);
+                } catch (GeneralSecurityException e) {
+                    message[0] = R.string.restore_wrong_password;
+                } catch (IOException | JSONException | RuntimeException e) {
+                    Log.w(TAG, "Restore failed", e);
+                    message[0] = R.string.restore_failed;
+                }
+            }, () -> {
+                toast(message[0]);
+                if (message[0] == R.string.restore_done) {
+                    Appearance.applyNightMode(app);
+                    if (!isFinishing() && !isDestroyed()) {
+                        recreate();
+                    }
+                }
+            });
+        });
+    }
+
+    private static byte[] readLimited(@Nullable InputStream in) throws IOException {
+        if (in == null) {
+            throw new IOException("The file cannot be opened");
+        }
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        byte[] buffer = new byte[8192];
+        int read;
+        while ((read = in.read(buffer)) != -1) {
+            bytes.write(buffer, 0, read);
+            if (bytes.size() > MAX_BACKUP_BYTES) {
+                throw new IOException("Too large to be a backup");
+            }
+        }
+        return bytes.toByteArray();
+    }
+
+    private void copyReport() {
+        getSystemService(ClipboardManager.class).setPrimaryClip(
+                ClipData.newPlainText("AppLock", StatusReport.create(this)));
+        toast(R.string.report_copied);
     }
 
     @Override
