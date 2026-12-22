@@ -147,7 +147,8 @@ public class RecentsCoverTest {
         waitFor("cover from an app", this::lockedCovered);
         long decided = SystemClock.uptimeMillis() - start;
         waitFor("cover drawn", this::coverIsDrawn);
-        Log.i(TAG, "Covered after ms: " + decided + ", drawn: " + (SystemClock.uptimeMillis() - start));
+        Log.i(TAG, "Covered after ms: " + decided + ", drawn: " + (SystemClock.uptimeMillis() - start)
+                + "; " + RecentsGuard.lastResult());
         assertCoverIsOnScreen("from-app");
         automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME);
         waitFor("cover gone at home", () -> RecentsGuard.shown.isEmpty());

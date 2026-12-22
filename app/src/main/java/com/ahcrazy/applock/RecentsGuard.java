@@ -36,6 +36,9 @@ final class RecentsGuard {
     private static final long RESCAN_MS = 100L;
     /** Looks after a trigger, because the screen may still be on its way in. */
     private static final long[] LOOK_AGAIN_MS = {40L, 80L, 120L, 200L, 400L};
+    /** The launcher is on screen already, so the cards can appear at any moment. */
+    private static final long LAUNCHER_LOOK_MS = 50L;
+    private static final int LAUNCHER_LOOKS = 16;
     /** An open menu hides the cards from a normal search of the window, but not from this one. */
     private static final String CONTAINER_ID = ":id/overview_panel";
     private static final long UNREADABLE_MS = 400L;
@@ -67,6 +70,9 @@ final class RecentsGuard {
     private long unreadableSinceMs;
     private boolean missed;
     private boolean launcherVisible;
+    private boolean covering;
+    private long triggeredAtMs;
+    private long delayMs;
 
     RecentsGuard(AccessibilityService service, Supplier<LockRules> rules) {
         this.service = service;
@@ -98,6 +104,7 @@ final class RecentsGuard {
         if (!stopped && isWanted()) {
             worker.post(() -> {
                 looks = 0;
+                triggeredAtMs = SystemClock.uptimeMillis();
                 if (cards.isEmpty()) {
                     worker.removeCallbacks(look);
                     worker.post(look);
@@ -135,8 +142,10 @@ final class RecentsGuard {
             cards = Collections.emptyList();
             unreadableSinceMs = 0L;
             hide(launcherVisible);
-            if (looks < LOOK_AGAIN_MS.length) {
-                worker.postDelayed(look, LOOK_AGAIN_MS[looks++]);
+            covering = false;
+            if (looks < (launcherVisible ? LAUNCHER_LOOKS : LOOK_AGAIN_MS.length)) {
+                worker.postDelayed(look, launcherVisible ? LAUNCHER_LOOK_MS : LOOK_AGAIN_MS[looks]);
+                looks++;
             }
             return;
         }
@@ -144,7 +153,12 @@ final class RecentsGuard {
         scannedAtMs = SystemClock.uptimeMillis();
         looks = 0;
         cards = result.locked;
-        lastResult = (result.readable ? "readable" : "not readable") + ", locked cards " + cards.size();
+        if (!covering) {
+            covering = true;
+            delayMs = scannedAtMs - triggeredAtMs;
+        }
+        lastResult = (result.readable ? "readable" : "not readable") + ", locked cards " + cards.size()
+                + ", last event to cover " + delayMs + " ms";
         List<RecentsCover.Box> boxes = new ArrayList<>();
         for (RecentsScanner.Card card : cards) {
             if (card.node.isVisibleToUser()) {
