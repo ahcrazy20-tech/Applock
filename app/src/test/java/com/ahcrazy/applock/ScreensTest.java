@@ -1,0 +1,106 @@
+package com.ahcrazy.applock;
+
+import android.app.Activity;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.view.View;
+
+import androidx.test.core.app.ApplicationProvider;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.ParameterizedRobolectricTestRunner;
+import org.robolectric.Robolectric;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.util.Arrays;
+import java.util.List;
+
+import static org.junit.Assert.assertFalse;
+
+/** Opens every screen in both languages and themes; images go to build/screens for review. */
+@RunWith(ParameterizedRobolectricTestRunner.class)
+@Config(sdk = 34)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+public class ScreensTest {
+
+    @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
+    public static List<String> variants() {
+        return Arrays.asList("en-notnight", "ar-night");
+    }
+
+    @ParameterizedRobolectricTestRunner.Parameter
+    public String variant;
+
+    private Context context;
+
+    @Before
+    public void setUp() {
+        String[] parts = variant.split("-");
+        RuntimeEnvironment.setQualifiers(parts[0] + "-w400dp-h800dp-" + parts[1] + "-xhdpi");
+        context = ApplicationProvider.getApplicationContext();
+        AppLockSettings.resetForTests();
+        AdminSession.end();
+    }
+
+    @After
+    public void tearDown() {
+        AppLockSettings.resetForTests();
+        AdminSession.end();
+    }
+
+    private void open(Class<? extends Activity> screen, String name) throws Exception {
+        Intent intent = new Intent(context, screen)
+                .putExtra(UnlockActivity.EXTRA_LOCKED_PACKAGE, context.getPackageName());
+        Activity activity = Robolectric.buildActivity(screen, intent).setup().get();
+        assertFalse(name + " closed itself", activity.isFinishing());
+        View view = activity.getWindow().getDecorView();
+        Bitmap bitmap = Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888);
+        view.draw(new Canvas(bitmap));
+        File directory = new File("build/screens");
+        assertFalse(!directory.isDirectory() && !directory.mkdirs());
+        try (FileOutputStream out = new FileOutputStream(new File(directory, name + "-" + variant + ".jpg"))) {
+            bitmap.compress(Bitmap.CompressFormat.JPEG, 80, out);
+        }
+    }
+
+    @Test
+    public void firstStart() throws Exception {
+        open(MainActivity.class, "first-start");
+        open(PinSetupActivity.class, "pin-setup");
+    }
+
+    @Test
+    public void afterThePinExists() throws Exception {
+        AppLockSettings.setPin(context, "2580");
+        AppLockSettings.setRecoveryCode(context, RecoveryCode.generate());
+        open(MainActivity.class, "main");
+        open(UnlockActivity.class, "unlock");
+        open(RecoveryActivity.class, "recovery");
+        AdminSession.grant();
+        open(SettingsActivity.class, "settings");
+        AdminSession.grant();
+        open(AppSelectionActivity.class, "apps");
+    }
+
+    @Test
+    public void patternAttemptsAndColours() throws Exception {
+        AppLockSettings.setCredential(context, "12369", true);
+        AppLockSettings.setAccent(context, 2);
+        AttemptLog.clear(context);
+        AttemptLog.add(context, 1_766_400_000_000L, context.getPackageName());
+        open(UnlockActivity.class, "unlock-pattern");
+        AdminSession.grant();
+        open(PinSetupActivity.class, "pattern-setup");
+        AdminSession.grant();
+        open(AttemptsActivity.class, "attempts");
+    }
+}

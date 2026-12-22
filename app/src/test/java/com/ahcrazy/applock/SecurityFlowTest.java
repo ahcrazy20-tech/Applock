@@ -40,6 +40,9 @@ public class SecurityFlowTest {
     @Before
     public void setUp() {
         context = ApplicationProvider.getApplicationContext();
+        // Starting the app already created the current settings file; drop it so tests can put the
+        // files of older versions in place first.
+        context.deleteSharedPreferences(AppLockSettings.PREF_NAME);
         AppLockSettings.resetForTests();
         AdminSession.end();
     }

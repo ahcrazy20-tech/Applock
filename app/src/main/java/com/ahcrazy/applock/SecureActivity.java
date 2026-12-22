@@ -4,10 +4,9 @@ import android.os.Bundle;
 import android.view.WindowManager;
 
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AppCompatActivity;
 
 /** Base for screens that may only be seen after the PIN was entered in {@link PinGate}. */
-abstract class SecureActivity extends AppCompatActivity {
+abstract class SecureActivity extends BaseActivity {
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {

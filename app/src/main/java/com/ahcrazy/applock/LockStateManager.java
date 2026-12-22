@@ -104,9 +104,8 @@ public final class LockStateManager {
 
         // Handle moving away from a previously unlocked app.
         if (activeUnlockedPackage != null && !activeUnlockedPackage.equals(foregroundPackage)) {
-            if (relockTimeoutMs != AppLockSettings.RELOCK_IMMEDIATE) {
-                unlockedSinceExitMs.put(activeUnlockedPackage, nowElapsedMs);
-            }
+            // Whether this still counts on return depends on that app's own relock delay.
+            unlockedSinceExitMs.put(activeUnlockedPackage, nowElapsedMs);
             activeUnlockedPackage = null;
         }
 

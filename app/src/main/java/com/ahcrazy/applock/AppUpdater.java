@@ -14,6 +14,8 @@ import android.widget.Toast;
 import androidx.appcompat.app.AlertDialog;
 import androidx.core.content.FileProvider;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -180,7 +182,7 @@ public final class AppUpdater {
                 continue;
             }
             String name = asset.optString("name", "");
-            if (name.toLowerCase().endsWith(".apk")) {
+            if (name.toLowerCase(java.util.Locale.ROOT).endsWith(".apk")) {
                 return asset.optString("browser_download_url", null);
             }
         }
@@ -205,7 +207,7 @@ public final class AppUpdater {
                 ? release.notes.trim()
                 : activity.getString(R.string.update_available_default_notes);
 
-        new AlertDialog.Builder(activity)
+        new MaterialAlertDialogBuilder(activity)
                 .setTitle(activity.getString(R.string.update_available_title, release.tagName))
                 .setMessage(message)
                 .setPositiveButton(R.string.update_download_install,
@@ -227,7 +229,7 @@ public final class AppUpdater {
             return;
         }
 
-        AlertDialog progressDialog = new AlertDialog.Builder(activity)
+        AlertDialog progressDialog = new MaterialAlertDialogBuilder(activity)
                 .setTitle(R.string.check_updates)
                 .setMessage(activity.getString(R.string.update_downloading, 0))
                 .setCancelable(false)

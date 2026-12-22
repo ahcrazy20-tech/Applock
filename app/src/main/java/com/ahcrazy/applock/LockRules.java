@@ -3,7 +3,9 @@ package com.ahcrazy.applock;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import java.util.Calendar;
 import java.util.Collections;
+import java.util.Map;
 import java.util.Set;
 
 /** Immutable copy of the settings both lock engines need, so hot paths never read storage. */
@@ -12,25 +14,46 @@ final class LockRules {
     final boolean protectionEnabled;
     final boolean accessibilityEngineEnabled;
     final boolean antiTamperEnabled;
-    final long relockTimeoutMs;
-    final Set<String> lockedApps;
+    final boolean hideNotifications;
+    private final Set<String> lockedApps;
+    private final long defaultRelockMs;
+    private final Map<String, Long> relockByApp;
+    private final LockSchedule schedule;
 
     private LockRules(Context context) {
         protectionEnabled = AppLockSettings.isProtectionEnabled(context);
         accessibilityEngineEnabled = AppLockSettings.isAccessibilityEngineEnabled(context);
         // Without a PIN this would only stop the owner from finishing the setup in Settings.
         antiTamperEnabled = AppLockSettings.isAntiTamperEnabled(context) && AppLockSettings.hasPin(context);
-        relockTimeoutMs = AppLockSettings.getRelockTimeoutMs(context);
+        hideNotifications = AppLockSettings.isHideNotificationsEnabled(context);
         lockedApps = Collections.unmodifiableSet(AppLockSettings.getLockedApps(context));
+        defaultRelockMs = AppLockSettings.getRelockTimeoutMs(context);
+        relockByApp = AppLockSettings.getRelockByApp(context);
+        schedule = AppLockSettings.getSchedule(context);
     }
 
     static LockRules load(Context context) {
         return new LockRules(context);
     }
 
+    /** Apps the owner chose, or none outside the scheduled hours. */
+    Set<String> lockedAppsNow() {
+        if (!schedule.enabled) {
+            return lockedApps;
+        }
+        Calendar now = Calendar.getInstance();
+        return schedule.isActive(now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE))
+                ? lockedApps : Collections.emptySet();
+    }
+
+    long relockTimeoutMs(String packageName) {
+        Long own = relockByApp.get(packageName);
+        return own != null ? own : defaultRelockMs;
+    }
+
     boolean protects(String packageName, String ownPackage) {
         return protectionEnabled
-                && AppLockPolicy.isProtectedPackage(lockedApps, packageName, ownPackage, antiTamperEnabled);
+                && AppLockPolicy.isProtectedPackage(lockedAppsNow(), packageName, ownPackage, antiTamperEnabled);
     }
 
     /** Keeps {@link #current} in step with the settings until {@link #stop}. */

@@ -9,11 +9,10 @@ import android.widget.EditText;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
-import androidx.appcompat.app.AppCompatActivity;
 import androidx.biometric.BiometricPrompt;
 
 /** Lets the owner choose a new PIN with the recovery code that was shown when the PIN was set. */
-public class RecoveryActivity extends AppCompatActivity {
+public class RecoveryActivity extends BaseActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {

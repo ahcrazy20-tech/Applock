@@ -1,189 +1,180 @@
 package com.ahcrazy.applock;
 
-import android.app.admin.DevicePolicyManager;
-import android.content.Context;
+import android.Manifest;
+import android.annotation.SuppressLint;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.PowerManager;
 import android.provider.Settings;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
-public class MainActivity extends AppCompatActivity {
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
-    private Button btnAccessibility;
-    private Button btnDeviceAdmin;
-    private Button btnBatteryExemption;
+import java.util.Set;
+
+/** Shows whether protection really works and walks the owner through what is still missing. */
+public class MainActivity extends BaseActivity {
+
+    private ViewGroup steps;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
-
-        Button btnPermissions = findViewById(R.id.btnPermissions);
-        btnAccessibility = findViewById(R.id.btnAccessibility);
-        btnDeviceAdmin = findViewById(R.id.btnDeviceAdmin);
-        btnBatteryExemption = findViewById(R.id.btnBatteryExemption);
-        Button btnSelectApps = findViewById(R.id.btnSelectApps);
-        Button btnToggleService = findViewById(R.id.btnToggleService);
-        Button btnSettings = findViewById(R.id.btnSettings);
-        Button btnCheckUpdates = findViewById(R.id.btnCheckUpdates);
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-                && ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS)
-                != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(this,
-                    new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 100);
-        }
-
-        btnPermissions.setOnClickListener(v -> requestMissingPermissions());
-        btnAccessibility.setOnClickListener(v -> openAccessibilitySettings());
-        btnDeviceAdmin.setOnClickListener(v -> PinGate.require(this, this::toggleDeviceAdmin));
-        btnBatteryExemption.setOnClickListener(v -> requestBatteryExemption());
-
-        btnSelectApps.setOnClickListener(v -> PinGate.require(this, () -> {
-            Intent intent = new Intent(this, AppSelectionActivity.class);
-            startActivity(intent);
-        }));
-
-        btnSettings.setOnClickListener(v -> PinGate.require(this, () ->
-                startActivity(new Intent(this, SettingsActivity.class))));
-
-        btnCheckUpdates.setOnClickListener(v -> AppUpdater.checkForUpdates(this));
-
-        btnToggleService.setOnClickListener(v -> PinGate.require(this, () -> {
-            if (!ForegroundDetector.hasPermission(this) && !AppLockAccessibilityService.isServiceConnected()) {
-                Toast.makeText(this, "Please grant Usage Stats or Instant Lock (Accessibility) first", Toast.LENGTH_SHORT).show();
-                openUsageAccessSettings();
-                return;
-            }
-            if (!canDrawOverlays()) {
-                Toast.makeText(this, "Please allow 'Display over other apps' so the lock screen can appear", Toast.LENGTH_LONG).show();
-                openOverlaySettings();
-                return;
-            }
-            boolean started = ProtectionController.setEnabled(this, true);
-            Toast.makeText(this, started ? R.string.settings_protection_on : R.string.service_start_failed,
-                    Toast.LENGTH_LONG).show();
-        }));
+        steps = findViewById(R.id.steps);
+        findViewById(R.id.btnSelectApps).setOnClickListener(v -> openSecure(AppSelectionActivity.class));
+        findViewById(R.id.btnSettings).setOnClickListener(v -> openSecure(SettingsActivity.class));
+        findViewById(R.id.btnCheckUpdates).setOnClickListener(v -> AppUpdater.checkForUpdates(this));
+        findViewById(R.id.btnToggle).setOnClickListener(v -> PinGate.require(this, this::toggleProtection));
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        ProtectionController.startIfEnabled(this);
-        TextView statusText = findViewById(R.id.statusText);
-        boolean instantActive = AppLockAccessibilityService.isServiceConnected();
-        boolean adminActive = AppLockDeviceAdminReceiver.isAdminActive(this);
+        if (AppLockSettings.hasPin(this)) {
+            ProtectionController.startIfEnabled(this);
+        }
+        refresh();
+    }
 
-        btnAccessibility.setText(instantActive
-                ? R.string.btn_enable_accessibility_active
-                : R.string.btn_enable_accessibility);
-        btnDeviceAdmin.setText(adminActive
-                ? R.string.btn_device_admin_active
-                : R.string.btn_device_admin);
+    private void openSecure(Class<?> screen) {
+        PinGate.require(this, () -> startActivity(new Intent(this, screen)));
+    }
 
-        if (!AppLockSettings.hasPin(this)) {
-            statusText.setText(R.string.status_no_pin);
-        } else if (!AppLockSettings.isProtectionEnabled(this)) {
-            statusText.setText(R.string.settings_protection_off);
-        } else if (instantActive && canDrawOverlays()) {
-            statusText.setText("Instant Battery-Saver Lock Active.");
-        } else if (!ForegroundDetector.hasPermission(this) && !instantActive) {
-            statusText.setText("Enable Instant Lock (Accessibility) or Usage Stats permission.");
-        } else if (!canDrawOverlays()) {
-            statusText.setText("Allow 'Display over other apps' so the lock screen can appear.");
+    private void toggleProtection() {
+        boolean enable = !AppLockSettings.isProtectionEnabled(this);
+        if (!ProtectionController.setEnabled(this, enable)) {
+            Toast.makeText(this, R.string.service_start_failed, Toast.LENGTH_LONG).show();
+        }
+        refresh();
+    }
+
+    private void refresh() {
+        Set<ProtectionHealth.Problem> problems = ProtectionHealth.check(this);
+        // The service was only just asked to start; it reports itself a moment later.
+        problems.remove(ProtectionHealth.Problem.SERVICE_STOPPED);
+        int lockedCount = AppLockSettings.getLockedApps(this).size();
+        boolean off = problems.remove(ProtectionHealth.Problem.PROTECTION_OFF);
+        boolean ready = problems.isEmpty() && lockedCount > 0;
+
+        TextView title = findViewById(R.id.statusTitle);
+        TextView detail = findViewById(R.id.statusDetail);
+        if (!ready) {
+            title.setText(R.string.status_setup);
+            detail.setText(R.string.status_setup_detail);
+        } else if (off) {
+            title.setText(R.string.status_off);
+            detail.setText(R.string.status_off_detail);
         } else {
-            statusText.setText("Permissions Granted. AppLock is ready.");
+            title.setText(R.string.status_on);
+            detail.setText(getString(R.string.status_on_detail, lockedCount));
         }
+        findViewById(R.id.statusIcon).setActivated(ready && !off);
+        Button toggle = findViewById(R.id.btnToggle);
+        toggle.setText(off ? R.string.turn_on : R.string.turn_off);
+        toggle.setVisibility(ready || off ? View.VISIBLE : View.GONE);
+        findViewById(R.id.btnSelectApps).setVisibility(
+                AppLockSettings.hasPin(this) ? View.VISIBLE : View.GONE);
+        findViewById(R.id.btnSettings).setVisibility(
+                AppLockSettings.hasPin(this) ? View.VISIBLE : View.GONE);
+        showSteps(problems, lockedCount);
     }
 
-    private void openAccessibilitySettings() {
-        try {
-            startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
-            Toast.makeText(this, "Find AppLock and turn on Instant Lock", Toast.LENGTH_LONG).show();
-        } catch (Exception e) {
-            startActivity(new Intent(Settings.ACTION_SETTINGS));
-        }
-    }
-
-    private void toggleDeviceAdmin() {
-        if (AppLockDeviceAdminReceiver.isAdminActive(this)) {
-            DevicePolicyManager dpm = (DevicePolicyManager) getSystemService(Context.DEVICE_POLICY_SERVICE);
-            if (dpm != null) {
-                dpm.removeActiveAdmin(AppLockDeviceAdminReceiver.getComponentName(this));
-            }
-            btnDeviceAdmin.setText(R.string.btn_device_admin);
+    private void showSteps(Set<ProtectionHealth.Problem> problems, int lockedCount) {
+        steps.removeAllViews();
+        if (problems.contains(ProtectionHealth.Problem.NO_PIN)) {
+            // Everything else needs the PIN, so it is the only step until it exists.
+            addStep(R.string.step_pin_title, R.string.step_pin_desc, false,
+                    () -> startActivity(new Intent(this, PinSetupActivity.class)));
             return;
         }
-        Intent intent = new Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN);
-        intent.putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN,
-                AppLockDeviceAdminReceiver.getComponentName(this));
-        intent.putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION,
-                getString(R.string.device_admin_explanation));
-        try {
-            startActivity(intent);
-        } catch (Exception e) {
-            Toast.makeText(this, "Device Admin unavailable: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+        if (problems.contains(ProtectionHealth.Problem.NO_DETECTION)) {
+            addStep(R.string.step_detect_title, R.string.step_detect_desc, false, this::explainInstantLock);
+        }
+        if (problems.contains(ProtectionHealth.Problem.NO_OVERLAY)) {
+            addStep(R.string.step_overlay_title, R.string.step_overlay_desc, false, () ->
+                    SystemScreens.open(this, new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            SystemScreens.packageUri(this)), new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)));
+        }
+        if (lockedCount == 0) {
+            addStep(R.string.step_apps_title, R.string.step_apps_desc, false,
+                    () -> openSecure(AppSelectionActivity.class));
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            addStep(R.string.step_notifications_title, R.string.step_notifications_desc, true,
+                    this::requestNotifications);
+        }
+        PowerManager power = getSystemService(PowerManager.class);
+        if (power != null && !power.isIgnoringBatteryOptimizations(getPackageName())) {
+            addStep(R.string.step_battery_title, R.string.step_battery_desc, true, this::requestBatteryExemption);
+        }
+        if (!AppLockDeviceAdminReceiver.isAdminActive(this)) {
+            addStep(R.string.step_admin_title, R.string.settings_admin_desc, true, () ->
+                    SystemScreens.open(this, AppLockDeviceAdminReceiver.enableIntent(this)));
+        }
+        if (!problems.contains(ProtectionHealth.Problem.NO_DETECTION)
+                && !AppLockAccessibilityService.isServiceConnected()) {
+            addStep(R.string.settings_engine, R.string.settings_engine_desc, true, this::explainInstantLock);
         }
     }
 
+    private void addStep(int title, int description, boolean optional, Runnable action) {
+        View row = LayoutInflater.from(this).inflate(R.layout.item_step, steps, false);
+        ((TextView) row.findViewById(R.id.stepTitle)).setText(title);
+        ((TextView) row.findViewById(R.id.stepDescription)).setText(description);
+        row.findViewById(R.id.stepOptional).setVisibility(optional ? View.VISIBLE : View.GONE);
+        row.findViewById(R.id.stepAction).setOnClickListener(v -> action.run());
+        steps.addView(row);
+    }
+
+    /** Google Play and plain fairness both require this explanation before the switch. */
+    private void explainInstantLock() {
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.disclosure_title)
+                .setMessage(R.string.disclosure_message)
+                .setPositiveButton(R.string.disclosure_accept, (dialog, which) ->
+                        SystemScreens.open(this, new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)))
+                .setNegativeButton(R.string.disclosure_usage, (dialog, which) ->
+                        SystemScreens.open(this, new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)))
+                .setNeutralButton(R.string.disclosure_app_info, (dialog, which) ->
+                        SystemScreens.open(this, new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                SystemScreens.packageUri(this))))
+                .show();
+    }
+
+    private void requestNotifications() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            return;
+        }
+        boolean askedBefore = getPreferences(MODE_PRIVATE).getBoolean("asked_notifications", false);
+        if (askedBefore && !ActivityCompat.shouldShowRequestPermissionRationale(this,
+                Manifest.permission.POST_NOTIFICATIONS)) {
+            // Android no longer shows its question after two refusals.
+            SystemScreens.open(this, new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+            return;
+        }
+        getPreferences(MODE_PRIVATE).edit().putBoolean("asked_notifications", true).apply();
+        ActivityCompat.requestPermissions(this,
+                new String[]{Manifest.permission.POST_NOTIFICATIONS}, 100);
+    }
+
+    @SuppressLint("BatteryLife") // The app is distributed outside Google Play and must stay alive.
     private void requestBatteryExemption() {
-        PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
-        if (pm != null && pm.isIgnoringBatteryOptimizations(getPackageName())) {
-            Toast.makeText(this, "Already exempted from battery optimization", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        try {
-            Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
-            intent.setData(Uri.parse("package:" + getPackageName()));
-            startActivity(intent);
-        } catch (Exception e) {
-            try {
-                startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
-            } catch (Exception ignored) {
-            }
-        }
-    }
-
-    private void requestMissingPermissions() {
-        if (!ForegroundDetector.hasPermission(this)) {
-            openUsageAccessSettings();
-            return;
-        }
-        if (!canDrawOverlays()) {
-            openOverlaySettings();
-            return;
-        }
-        Toast.makeText(this, "All permissions granted", Toast.LENGTH_SHORT).show();
-    }
-
-    private void openUsageAccessSettings() {
-        try {
-            startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
-        } catch (Exception e) {
-            startActivity(new Intent(Settings.ACTION_SETTINGS));
-        }
-    }
-
-    private void openOverlaySettings() {
-        try {
-            startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                    Uri.parse("package:" + getPackageName())));
-        } catch (Exception e) {
-            startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION));
-        }
-    }
-
-    private boolean canDrawOverlays() {
-        return Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this);
+        SystemScreens.open(this,
+                new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, SystemScreens.packageUri(this)),
+                new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
     }
 }

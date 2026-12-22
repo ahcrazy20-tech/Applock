@@ -8,6 +8,8 @@ import android.content.Context;
 final class Notifications {
 
     static final int ID_HEALTH = 1002;
+    static final int ID_HIDDEN = 1003;
+    static final int ID_NEW_APP = 1004;
 
     private Notifications() {
     }
@@ -20,6 +22,16 @@ final class Notifications {
     static String alertChannel(Context context) {
         return channel(context, "applock_alerts", R.string.channel_alerts,
                 NotificationManager.IMPORTANCE_HIGH);
+    }
+
+    static String hiddenChannel(Context context) {
+        return channel(context, "applock_hidden", R.string.channel_hidden,
+                NotificationManager.IMPORTANCE_DEFAULT);
+    }
+
+    static String newAppChannel(Context context) {
+        return channel(context, "applock_new_apps", R.string.channel_new_apps,
+                NotificationManager.IMPORTANCE_DEFAULT);
     }
 
     private static String channel(Context context, String id, int name, int importance) {

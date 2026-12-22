@@ -1,11 +1,89 @@
 <resources>
-    <style name="Theme.Applock" parent="Theme.MaterialComponents.DayNight.DarkActionBar">
-        <item name="colorPrimary">@color/purple_500</item>
-        <item name="colorPrimaryVariant">@color/purple_700</item>
-        <item name="colorOnPrimary">@color/white</item>
+    <!-- Parent of the Accent.* overlays. -->
+    <style name="Accent" parent="" />
+
+    <style name="Theme.Applock" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/primary</item>
+        <item name="colorOnPrimary">@color/on_primary</item>
+        <item name="colorPrimaryContainer">@color/primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/on_primary_container</item>
+        <item name="colorSecondary">@color/primary</item>
+        <item name="colorOnSecondary">@color/on_primary</item>
+        <item name="colorSecondaryContainer">@color/primary_container</item>
+        <item name="colorOnSecondaryContainer">@color/on_primary_container</item>
     </style>
-    <color name="purple_500">#6200EE</color>
-    <color name="purple_700">#3700B3</color>
-    <color name="white">#FFFFFF</color>
-    <color name="black">#000000</color>
+
+    <!-- Applied over the theme by BaseActivity. Green is the theme itself. -->
+    <style name="Accent.Green" parent="" />
+
+    <style name="Accent.Blue" parent="">
+        <item name="colorPrimary">@color/blue_primary</item>
+        <item name="colorOnPrimary">@color/blue_on_primary</item>
+        <item name="colorPrimaryContainer">@color/blue_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/blue_on_primary_container</item>
+        <item name="colorSecondary">@color/blue_primary</item>
+        <item name="colorOnSecondary">@color/blue_on_primary</item>
+        <item name="colorSecondaryContainer">@color/blue_primary_container</item>
+        <item name="colorOnSecondaryContainer">@color/blue_on_primary_container</item>
+    </style>
+
+    <style name="Accent.Purple" parent="">
+        <item name="colorPrimary">@color/purple_primary</item>
+        <item name="colorOnPrimary">@color/purple_on_primary</item>
+        <item name="colorPrimaryContainer">@color/purple_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/purple_on_primary_container</item>
+        <item name="colorSecondary">@color/purple_primary</item>
+        <item name="colorOnSecondary">@color/purple_on_primary</item>
+        <item name="colorSecondaryContainer">@color/purple_primary_container</item>
+        <item name="colorOnSecondaryContainer">@color/purple_on_primary_container</item>
+    </style>
+
+    <style name="Accent.Orange" parent="">
+        <item name="colorPrimary">@color/orange_primary</item>
+        <item name="colorOnPrimary">@color/orange_on_primary</item>
+        <item name="colorPrimaryContainer">@color/orange_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/orange_on_primary_container</item>
+        <item name="colorSecondary">@color/orange_primary</item>
+        <item name="colorOnSecondary">@color/orange_on_primary</item>
+        <item name="colorSecondaryContainer">@color/orange_primary_container</item>
+        <item name="colorOnSecondaryContainer">@color/orange_on_primary_container</item>
+    </style>
+
+    <style name="Widget.Applock.Key" parent="Widget.Material3.Button.TonalButton">
+        <item name="android:layout_width">76dp</item>
+        <item name="android:layout_height">68dp</item>
+        <item name="android:layout_margin">6dp</item>
+        <!-- GridLayout would align the text baselines and shift keys with smaller text. -->
+        <item name="android:layout_gravity">top</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:padding">0dp</item>
+        <item name="android:textSize">24sp</item>
+        <item name="cornerRadius">24dp</item>
+    </style>
+
+    <style name="Widget.Applock.Section" parent="Widget.MaterialComponents.TextView">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">24dp</item>
+        <item name="android:layout_marginBottom">4dp</item>
+        <item name="android:textAppearance">?attr/textAppearanceTitleSmall</item>
+        <item name="android:textColor">?attr/colorPrimary</item>
+    </style>
+
+    <style name="Widget.Applock.Switch" parent="Widget.Material3.CompoundButton.MaterialSwitch">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">56dp</item>
+        <item name="android:textAppearance">?attr/textAppearanceBodyLarge</item>
+    </style>
+
+    <style name="Widget.Applock.Hint" parent="Widget.MaterialComponents.TextView">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:paddingEnd">72dp</item>
+        <item name="android:layout_marginBottom">8dp</item>
+        <item name="android:textAppearance">?attr/textAppearanceBodyMedium</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+    </style>
 </resources>

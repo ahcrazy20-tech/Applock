@@ -5,9 +5,14 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.util.Log;
 
+import androidx.annotation.Nullable;
+import androidx.appcompat.app.AppCompatDelegate;
+
 import java.io.File;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -31,7 +36,7 @@ public final class AppLockSettings {
 
     private static final String TAG = "AppLockSettings";
 
-    private static final String PREF_NAME = "applock_settings_v3";
+    static final String PREF_NAME = "applock_settings_v3";
     private static final String SECURITY_PREF_NAME = "applock_security_v3";
     private static final String KEY_MIGRATED = "_migrated_to_v3";
     /** The encrypted file of v2.x exists but could not be opened; its PIN is not lost silently. */
@@ -49,6 +54,17 @@ public final class AppLockSettings {
     static final String KEY_ANTI_TAMPER_ENABLED = "settings_anti_tamper_enabled";
     static final String KEY_SHUFFLED_KEYPAD = "settings_shuffled_keypad";
     static final String KEY_ACCESSIBILITY_ENGINE_ENABLED = "settings_accessibility_engine_enabled";
+
+    private static final String KEY_HIDE_NOTIFICATIONS = "settings_hide_notifications";
+    private static final String KEY_NEW_APP_PROMPT = "settings_new_app_prompt";
+    private static final String KEY_INTRUDER_PHOTO = "settings_intruder_photo";
+    private static final String KEY_CREDENTIAL_IS_PATTERN = "credential_is_pattern";
+    private static final String KEY_RELOCK_BY_APP = "relock_by_app";
+    private static final String KEY_SCHEDULE_ENABLED = "schedule_enabled";
+    private static final String KEY_SCHEDULE_START = "schedule_start";
+    private static final String KEY_SCHEDULE_END = "schedule_end";
+    private static final String KEY_ACCENT = "theme_accent";
+    private static final String KEY_NIGHT_MODE = "theme_night_mode";
 
     /** Relock policy constants. */
     public static final long RELOCK_IMMEDIATE = 0L;
@@ -169,9 +185,14 @@ public final class AppLockSettings {
 
     /** Stores a new PIN. Slow (PBKDF2): call it off the main thread. */
     public static boolean setPin(Context context, String pin) {
+        return setCredential(context, pin, isPattern(context));
+    }
+
+    static boolean setCredential(Context context, String pin, boolean pattern) {
         String record = newRecord(pin);
         return record != null && prefs(context).edit()
                 .putString(KEY_PIN_RECORD, record)
+                .putBoolean(KEY_CREDENTIAL_IS_PATTERN, pattern)
                 .remove(KEY_LEGACY_UNREADABLE)
                 .putBoolean(KEY_MIGRATED, true)
                 .commit();
@@ -313,5 +334,94 @@ public final class AppLockSettings {
 
     public static void setAccessibilityEngineEnabled(Context context, boolean enabled) {
         prefs(context).edit().putBoolean(KEY_ACCESSIBILITY_ENGINE_ENABLED, enabled).apply();
+    }
+
+    /** True when the stored credential is drawn on {@link PatternView} instead of typed. */
+    static boolean isPattern(Context context) {
+        return prefs(context).getBoolean(KEY_CREDENTIAL_IS_PATTERN, false);
+    }
+
+    static boolean isHideNotificationsEnabled(Context context) {
+        return prefs(context).getBoolean(KEY_HIDE_NOTIFICATIONS, false);
+    }
+
+    static void setHideNotificationsEnabled(Context context, boolean enabled) {
+        prefs(context).edit().putBoolean(KEY_HIDE_NOTIFICATIONS, enabled).apply();
+    }
+
+    static boolean isNewAppPromptEnabled(Context context) {
+        return prefs(context).getBoolean(KEY_NEW_APP_PROMPT, true);
+    }
+
+    static void setNewAppPromptEnabled(Context context, boolean enabled) {
+        prefs(context).edit().putBoolean(KEY_NEW_APP_PROMPT, enabled).apply();
+    }
+
+    static boolean isIntruderPhotoEnabled(Context context) {
+        return prefs(context).getBoolean(KEY_INTRUDER_PHOTO, false);
+    }
+
+    static void setIntruderPhotoEnabled(Context context, boolean enabled) {
+        prefs(context).edit().putBoolean(KEY_INTRUDER_PHOTO, enabled).apply();
+    }
+
+    static LockSchedule getSchedule(Context context) {
+        SharedPreferences prefs = prefs(context);
+        return new LockSchedule(prefs.getBoolean(KEY_SCHEDULE_ENABLED, false),
+                prefs.getInt(KEY_SCHEDULE_START, 22 * 60), prefs.getInt(KEY_SCHEDULE_END, 7 * 60));
+    }
+
+    static void setSchedule(Context context, LockSchedule schedule) {
+        prefs(context).edit()
+                .putBoolean(KEY_SCHEDULE_ENABLED, schedule.enabled)
+                .putInt(KEY_SCHEDULE_START, schedule.startMinute)
+                .putInt(KEY_SCHEDULE_END, schedule.endMinute)
+                .apply();
+    }
+
+    /** Relock delays that differ from the general one, by package name. */
+    static Map<String, Long> getRelockByApp(Context context) {
+        Map<String, Long> delays = new HashMap<>();
+        for (String item : prefs(context).getStringSet(KEY_RELOCK_BY_APP, Collections.emptySet())) {
+            int separator = item.indexOf('=');
+            try {
+                delays.put(item.substring(0, separator), Long.parseLong(item.substring(separator + 1)));
+            } catch (RuntimeException e) {
+                Log.w(TAG, "Ignoring a malformed relock delay");
+            }
+        }
+        return delays;
+    }
+
+    /** Sets one app's relock delay; null returns it to the general one. */
+    static void setRelockForApp(Context context, String packageName, @Nullable Long timeoutMs) {
+        Map<String, Long> delays = getRelockByApp(context);
+        if (timeoutMs == null) {
+            delays.remove(packageName);
+        } else {
+            delays.put(packageName, timeoutMs);
+        }
+        Set<String> items = new HashSet<>();
+        for (Map.Entry<String, Long> delay : delays.entrySet()) {
+            items.add(delay.getKey() + "=" + delay.getValue());
+        }
+        prefs(context).edit().putStringSet(KEY_RELOCK_BY_APP, items).apply();
+    }
+
+    static int getAccent(Context context) {
+        return prefs(context).getInt(KEY_ACCENT, 0);
+    }
+
+    static void setAccent(Context context, int accent) {
+        prefs(context).edit().putInt(KEY_ACCENT, accent).apply();
+    }
+
+    /** One of the {@code AppCompatDelegate.MODE_NIGHT_*} values. */
+    static int getNightMode(Context context) {
+        return prefs(context).getInt(KEY_NIGHT_MODE, AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
+    }
+
+    static void setNightMode(Context context, int mode) {
+        prefs(context).edit().putInt(KEY_NIGHT_MODE, mode).apply();
     }
 }
