@@ -5,7 +5,7 @@
 # Usage: survival-test.sh usage|accessibility|accessibility-only [max seconds]
 set -u
 engine=$1
-MAX=${2:-100}
+MAX=${2:-60}
 PKG=com.ahcrazy.applock
 LOCKED=com.android.settings
 SERVICE=$PKG/$PKG.AppLockAccessibilityService
@@ -54,6 +54,11 @@ swipe_away() {
 kill_process() { adb shell kill -9 $(pids); }
 stop_button() { adb shell cmd activity stop-app $PKG; }
 
+# Android does not connect a stopped accessibility service again. Without Usage Access AppLock
+# cannot lock then, so the owner has to be told.
+warned() { adb shell dumpsys notification --noredact | grep -q "pkg=$PKG .*id=1002"; }
+adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
+
 for how in swipe_away kill_process stop_button; do
   echo "== $engine, $how"
   prepare $engine
@@ -67,10 +72,14 @@ for how in swipe_away kill_process stop_button; do
   while [ $((SECONDS - start)) -lt "$MAX" ]; do
     if locked; then result="locked after $((SECONDS - start)) s"; break; fi
   done
-  case $result in NOT*) failed=1;; esac
+  if [ "$engine $how" = "accessibility-only stop_button" ]; then
+    warned && result="$result, but the owner was warned" || { result="$result and NO WARNING"; failed=1; }
+  else
+    case $result in NOT*) failed=1;; esac
+  fi
   echo "RESULT $engine $how: $result; process $before -> $(pids)"
   echo "  accessibility setting: $(adb shell settings get secure enabled_accessibility_services)"
   adb shell dumpsys activity services $PKG | grep -E 'ServiceRecord|isForeground' | sed 's/^/  /'
 done
-adb logcat -d -v time | grep -E 'AppLockService|ProtectionController|AccessibilitySwitch|AccessibilityManagerService|ForegroundService.*applock|FATAL|WATCHDOG' | tail -n 60
+adb logcat -d -v time | grep -E 'AppLockService|ProtectionController|ForegroundService.*applock|FATAL|WATCHDOG' | tail -n 60
 exit $failed

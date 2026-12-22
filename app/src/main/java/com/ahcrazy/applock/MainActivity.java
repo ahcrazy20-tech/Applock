@@ -145,7 +145,9 @@ public class MainActivity extends BaseActivity {
             return;
         }
         if (problems.contains(ProtectionHealth.Problem.NO_DETECTION)) {
-            addStep(R.string.step_detect_title, R.string.step_detect_desc, false, this::explainInstantLock);
+            addStep(R.string.step_detect_title,
+                    problems.contains(ProtectionHealth.Problem.ENGINE_STOPPED)
+                            ? R.string.problem_engine_stopped : R.string.step_detect_desc, false, this::explainInstantLock);
         }
         if (problems.contains(ProtectionHealth.Problem.NO_OVERLAY)) {
             addStep(R.string.step_overlay_title, R.string.step_overlay_desc, false, () ->

@@ -65,6 +65,7 @@
     <string name="problem_no_pin">Create a PIN first.</string>
     <string name="problem_protection_off">Protection is turned off.</string>
     <string name="problem_no_detection">AppLock cannot see which app is open. Turn on Instant Lock or Usage Access.</string>
+    <string name="problem_engine_stopped">The phone stopped Instant Lock. Turn it off and on again in accessibility settings, or allow Usage Access so AppLock does not depend on it.</string>
     <string name="problem_no_overlay">AppLock may not show the lock screen. Allow it to display over other apps.</string>
     <string name="problem_service_stopped">Your phone stopped AppLock. Open it to start protection again.</string>
     <string name="unlock_fingerprints_changed">The fingerprints on this phone changed. Enter your PIN once to trust them.</string>

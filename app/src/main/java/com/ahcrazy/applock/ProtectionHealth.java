@@ -17,6 +17,8 @@ final class ProtectionHealth {
     enum Problem {
         NO_PIN(R.string.problem_no_pin),
         PROTECTION_OFF(R.string.problem_protection_off),
+        /** The only engine was stopped with the app; {@link #NO_DETECTION} is reported as well. */
+        ENGINE_STOPPED(R.string.problem_engine_stopped),
         /** Neither accessibility nor usage access: app switches are invisible. */
         NO_DETECTION(R.string.problem_no_detection),
         NO_OVERLAY(R.string.problem_no_overlay),
@@ -46,6 +48,9 @@ final class ProtectionHealth {
                 && AppLockAccessibilityService.isServiceConnected();
         if (!accessibility && !ForegroundDetector.hasPermission(context)) {
             problems.add(Problem.NO_DETECTION);
+            if (AccessibilitySwitch.isOn(context)) {
+                problems.add(Problem.ENGINE_STOPPED);
+            }
         }
         if (!Settings.canDrawOverlays(context)) {
             problems.add(Problem.NO_OVERLAY);
