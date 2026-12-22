@@ -120,7 +120,7 @@ public class RecentsCoverTest {
         Rect area = boxes.get(0).bounds;
         int x = Math.max(2, Math.min(screen.getWidth() - 2, area.centerX()));
         return screen.copy(Bitmap.Config.ARGB_8888, false).getPixel(x, area.top + area.height() / 8)
-                == RecentsCover.COLOR;
+                == AppLockAccessibilityService.coverColor(boxes.get(0).packageName);
     }
 
     /** What is really on the display, not what AppLock believes it drew. */
@@ -135,7 +135,7 @@ public class RecentsCoverTest {
             for (int step = 1; step < 10; step++) {
                 int x = visible.left + visible.width() * step / 10;
                 int y = visible.top + visible.height() / 8;
-                assertEquals("pixel " + x + "," + y, RecentsCover.COLOR, screen.getPixel(x, y));
+                assertEquals("pixel " + x + "," + y, AppLockAccessibilityService.coverColor(box.packageName), screen.getPixel(x, y));
             }
         }
     }

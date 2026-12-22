@@ -10,6 +10,8 @@ import android.content.pm.PackageInfo;
 import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Rect;
 import android.os.Looper;
 import android.view.View;
 
@@ -31,9 +33,11 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 
 /** Opens every screen in both languages and themes; images go to build/screens for review. */
@@ -78,9 +82,14 @@ public class ScreensTest {
             Thread.sleep(20);
             Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100));
         }
-        View view = activity.getWindow().getDecorView();
+        save(activity.getWindow().getDecorView(), name);
+    }
+
+    private void save(View view, String name) throws Exception {
         Bitmap bitmap = Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888);
-        view.draw(new Canvas(bitmap));
+        Canvas canvas = new Canvas(bitmap);
+        canvas.drawColor(Color.GRAY);
+        view.draw(canvas);
         File directory = new File("build/screens");
         assertFalse(!directory.isDirectory() && !directory.mkdirs());
         try (FileOutputStream out = new FileOutputStream(new File(directory, name + "-" + variant + ".jpg"))) {
@@ -107,6 +116,44 @@ public class ScreensTest {
             Shadows.shadowOf(context.getPackageManager()).addResolveInfoForIntent(
                     new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), info);
         }
+    }
+
+    /** Two locked previews as One UI places them, the left one partly under an unlocked one. */
+    @Test
+    public void recentsCover() throws Exception {
+        RecentsCover cover = new RecentsCover(Robolectric.setupService(AppLockAccessibilityService.class));
+        cover.prepare(new HashSet<>(Arrays.asList("com.example.chat", "com.example.bank")));
+        RecentsCover.Box left = box("com.example.bank", -150, true);
+        left.above.add(box("com.example.maps", 60, true));
+        RecentsCover.Box right = box("com.example.chat", 300, true);
+        RecentsCover.Box plain = new RecentsCover.Box(new Rect(450, 1200, 750, 1560),
+                "com.example.chat", "plain", 0L, false);
+        cover.show(Arrays.asList(left, right, plain));
+        View view = cover.view();
+        view.measure(View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(1600, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, 800, 1600);
+        Bitmap scratch = Bitmap.createBitmap(800, 1600, Bitmap.Config.ARGB_8888);
+        for (int i = 0; i < 20; i++) {
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16));
+            view.draw(new Canvas(scratch));
+        }
+        save(view, "recents-cover");
+        assertEquals("visible preview stays free", 0, scratch.getPixel(200, 500));
+        assertEquals(cover.background("com.example.chat"), scratch.getPixel(600, 300));
+    }
+
+    private static RecentsCover.Box box(String packageName, int left, boolean iconOnTop) {
+        return new RecentsCover.Box(new Rect(left, 100, left + 480, 1127), packageName, packageName,
+                0L, iconOnTop);
+    }
+
+    @Test
+    public void icon() throws Exception {
+        View view = new View(context);
+        view.setBackground(context.getDrawable(R.mipmap.ic_launcher));
+        view.layout(0, 0, 432, 432);
+        save(view, "icon");
     }
 
     @Test

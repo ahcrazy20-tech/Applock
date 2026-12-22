@@ -120,7 +120,13 @@ public class AppSelectionActivity extends SecureActivity {
                 matches.add(app);
             }
         }
-        adapter.submitList(matches, () -> list.scrollToPosition(0));
+        boolean first = adapter.getItemCount() == 0 && wanted.isEmpty();
+        adapter.submitList(matches, () -> {
+            list.scrollToPosition(0);
+            if (first) {
+                list.scheduleLayoutAnimation();
+            }
+        });
         emptyText.setVisibility(matches.isEmpty() ? View.VISIBLE : View.GONE);
     }
 

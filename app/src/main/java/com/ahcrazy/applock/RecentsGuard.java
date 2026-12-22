@@ -15,6 +15,8 @@ import android.view.Display;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
 
+import androidx.annotation.Nullable;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -32,9 +34,20 @@ import java.util.function.Supplier;
 final class RecentsGuard {
 
     private static final String TAG = "RecentsGuard";
-    /** While cards are covered: about once per frame, so the covers follow a swipe. */
     private static final long FOLLOW_MS = 16L;
-    private static final long RESCAN_MS = 100L;
+    /** While cards move. The launcher answers once per frame at best, which sets the real pace. */
+    private static final long FOLLOW_MOVING_MS = 3L;
+    /** Covered cards are known; this only finds new ones. */
+    private static final long RESCAN_MS = 250L;
+    private static final long RESCAN_EMPTY_MS = 100L;
+    /** A search takes long enough to be seen as a jerk, so it waits until the cards are still. */
+    private static final long STILL_MS = 150L;
+    /** Nobody is touching the cards, so asking less often saves battery. */
+    private static final long RESTING_MS = 2_000L;
+    private static final long FOLLOW_RESTING_MS = 40L;
+    private static final long RESCAN_MOVING_MS = 1_500L;
+    /** Every so many searches the launcher itself is asked, not what Android remembers of it. */
+    private static final int FRESH_EVERY = 4;
     /** Looks after a trigger, because the screen may still be on its way in. */
     private static final long[] LOOK_AGAIN_MS = {40L, 80L, 120L, 200L, 400L};
     /** The launcher is on screen already, so the cards can appear at any moment. */
@@ -49,6 +62,7 @@ final class RecentsGuard {
     private static final long QUIET_MS = 1_000L;
     /** An open menu or a tip hides the cards from a normal search of the window, but not from this one. */
     private static final String CONTAINER_ID = ":id/overview_panel";
+    private static final String SAMSUNG_LAUNCHER = "com.sec.android.app.launcher";
     private static final long UNREADABLE_MS = 400L;
 
     /** What the last open-apps screen looked like, for the status report. Names no apps. */
@@ -85,7 +99,15 @@ final class RecentsGuard {
     /** When the next look is due, or 0 when none is planned. */
     private long nextLookMs;
     private List<RecentsScanner.Card> cards = Collections.emptyList();
+    private List<RecentsScanner.Card> others = Collections.emptyList();
+    private int nextOther;
+    private long movedAtMs;
+    /** A covered card disappeared since the last search. */
+    private boolean cardGone;
     private long scannedAtMs;
+    private int scans;
+    /** Launcher that keeps its cards in the container, so the rest of its window can be skipped. */
+    private String containerLauncher = "";
     private long unreadableSinceMs;
     private boolean missed;
     private boolean launcherVisible;
@@ -100,7 +122,18 @@ final class RecentsGuard {
         cover = new RecentsCover(service);
         thread.start();
         worker = new Handler(thread.getLooper());
-        worker.post(() -> labels.get(rules.get().lockedAppsNow()));
+        worker.post(this::lockedLabels);
+    }
+
+    private Map<String, String> lockedLabels() {
+        Set<String> apps = rules.get().lockedAppsNow();
+        cover.prepare(apps);
+        return labels.get(apps);
+    }
+
+    /** For tests: the colour that the cover of an app has. */
+    int coverColor(String packageName) {
+        return cover.background(packageName);
     }
 
     static String lastResult() {
@@ -128,6 +161,11 @@ final class RecentsGuard {
                 triggeredAtMs = SystemClock.uptimeMillis();
                 if (screenOn && cards.isEmpty()) {
                     lookIn(lastLookMs + FOLLOW_MS - triggeredAtMs);
+                } else if (screenOn && triggeredAtMs - movedAtMs > RESTING_MS) {
+                    // A swipe may have begun.
+                    movedAtMs = triggeredAtMs;
+                    worker.removeCallbacks(follow);
+                    worker.post(follow);
                 }
             });
         }
@@ -217,6 +255,7 @@ final class RecentsGuard {
                 return;
             }
             cards = Collections.emptyList();
+            others = Collections.emptyList();
             unreadableSinceMs = 0L;
             hide(launcherVisible);
             covering = false;
@@ -233,19 +272,18 @@ final class RecentsGuard {
         scannedAtMs = SystemClock.uptimeMillis();
         looks = 0;
         looksInVain = 0;
+        if (cards.isEmpty()) {
+            movedAtMs = scannedAtMs; // Just appeared, so still on the way in.
+        }
         cards = result.locked;
+        others = result.others;
         if (!covering) {
             covering = true;
             delayMs = scannedAtMs - triggeredAtMs;
         }
         lastResult = (result.readable ? "readable" : "not readable") + ", locked cards " + cards.size()
                 + ", last event to cover " + delayMs + " ms";
-        List<RecentsCover.Box> boxes = new ArrayList<>();
-        for (RecentsScanner.Card card : cards) {
-            if (card.node.isVisibleToUser()) {
-                boxes.add(new RecentsCover.Box(card.bounds, card.packageName));
-            }
-        }
+        List<RecentsCover.Box> boxes = boxes();
         if (result.readable) {
             unreadableSinceMs = 0L;
         } else if (isRecentsClass()) {
@@ -253,56 +291,106 @@ final class RecentsGuard {
                 unreadableSinceMs = scannedAtMs;
             } else if (scannedAtMs - unreadableSinceMs >= UNREADABLE_MS) {
                 // No card says which app it is, so all of them have to be hidden.
-                boxes.add(new RecentsCover.Box(screen(), null));
+                boxes.add(new RecentsCover.Box(screen(), null, TAG, scannedAtMs, false));
             }
         }
         show(boxes);
         worker.removeCallbacks(follow);
-        if (cards.isEmpty()) {
-            lookIn(RESCAN_MS);
+        if (cards.isEmpty() || cardGone) {
+            lookIn(RESCAN_EMPTY_MS);
         } else {
             worker.postDelayed(follow, FOLLOW_MS);
         }
     }
 
-    /** Moves the covers with their cards between two full scans. */
+    /** Moves the covers with their cards between two searches. */
     private void follow() {
         if (stopped || !screenOn) {
             return;
         }
-        if (SystemClock.uptimeMillis() - scannedAtMs >= RESCAN_MS) {
+        long now = SystemClock.uptimeMillis();
+        boolean still = now - movedAtMs >= STILL_MS;
+        if (now - scannedAtMs >= (still ? RESCAN_MS : RESCAN_MOVING_MS)) {
             look();
             return;
         }
-        List<RecentsScanner.Card> moved = new ArrayList<>();
+        List<RecentsCover.Box> boxes = boxes();
+        show(boxes);
+        if (cardGone) {
+            look();
+            return;
+        }
+        worker.postDelayed(follow, !still ? FOLLOW_MOVING_MS
+                : now - movedAtMs < RESTING_MS ? FOLLOW_MS : FOLLOW_RESTING_MS);
+    }
+
+    /** Asks the launcher where the locked cards are now. Forgets those that no longer exist. */
+    private List<RecentsCover.Box> boxes() {
+        Rect screen = screen();
         List<RecentsCover.Box> boxes = new ArrayList<>();
+        List<RecentsScanner.Card> alive = new ArrayList<>();
         for (RecentsScanner.Card card : cards) {
-            if (!card.node.refresh()) {
-                look();
-                return;
-            }
-            Rect now = new Rect();
-            card.node.getBoundsInScreen(now);
-            moved.add(new RecentsScanner.Card(card.node, card.packageName, now));
-            if (!card.node.isVisibleToUser()) {
+            if (!sample(card)) {
                 continue;
             }
-            // The next look comes a frame late, so cover where the card is heading as well.
-            Rect box = new Rect(now);
-            box.union(now.left + now.left - card.bounds.left, now.top + now.top - card.bounds.top,
-                    now.right + now.right - card.bounds.right, now.bottom + now.bottom - card.bounds.bottom);
-            boxes.add(new RecentsCover.Box(box, card.packageName));
+            alive.add(card);
+            if (!card.visible) {
+                continue;
+            }
+            RecentsCover.Box box = box(card, screen);
+            boxes.add(box);
+            for (RecentsScanner.Card other : others) {
+                if (card.order >= 0 && other.order > card.order && isNear(card, other)
+                        && sample(other) && other.visible && Rect.intersects(card.bounds, other.bounds)) {
+                    box.above.add(box(other, screen));
+                }
+            }
         }
-        cards = moved;
-        show(boxes);
-        worker.postDelayed(follow, FOLLOW_MS);
+        cardGone = alive.size() < cards.size();
+        cards = alive;
+        if (cardGone) {
+            scans = FRESH_EVERY - 1; // What Android remembers is out of date.
+        }
+        if (!cards.isEmpty() && !others.isEmpty()) {
+            // One per round is enough to know which of them come near a locked card.
+            nextOther = (nextOther + 1) % others.size();
+            sample(others.get(nextOther));
+        }
+        return boxes;
+    }
+
+    private static boolean isNear(RecentsScanner.Card card, RecentsScanner.Card other) {
+        Rect reach = new Rect(card.bounds);
+        reach.inset(-card.bounds.width() / 2, 0);
+        return Rect.intersects(reach, other.bounds);
+    }
+
+    private RecentsCover.Box box(RecentsScanner.Card card, Rect screen) {
+        boolean iconOnTop = SAMSUNG_LAUNCHER.contentEquals(card.node.getPackageName() == null
+                ? "" : card.node.getPackageName()) && RecentsCover.hasIconOnTop(card.bounds, screen);
+        return new RecentsCover.Box(card.bounds, card.packageName, card.node, card.sampledAtMs, iconOnTop);
+    }
+
+    private boolean sample(RecentsScanner.Card card) {
+        if (!card.node.refresh()) {
+            return false;
+        }
+        Rect now = new Rect();
+        card.node.getBoundsInScreen(now);
+        card.sampledAtMs = SystemClock.uptimeMillis();
+        card.visible = card.node.isVisibleToUser();
+        if (!now.equals(card.bounds)) {
+            card.bounds = now;
+            movedAtMs = card.sampledAtMs;
+        }
+        return true;
     }
 
     /** @return null when the open-apps screen is not showing */
     private RecentsScanner.Result scan() {
         launcherVisible = false;
         try {
-            Map<String, String> names = labels.get(rules.get().lockedAppsNow());
+            Map<String, String> names = lockedLabels();
             for (AccessibilityWindowInfo window : service.getWindows()) {
                 if (window.getType() == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY
                         || window.getType() == AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
@@ -314,26 +402,39 @@ final class RecentsGuard {
                     continue;
                 }
                 launcherVisible = true;
-                RecentsScanner.Result result =
-                        RecentsScanner.scan(root, screen(), names, isRecentsClass());
-                if (result.recents && !result.locked.isEmpty()) {
-                    return result;
+                String launcher = root.getPackageName().toString();
+                RecentsScanner.Result result = scanContainer(root, launcher, names);
+                if (result == null && (isRecentsClass() || !launcher.equals(containerLauncher))) {
+                    result = RecentsScanner.scan(root, screen(), names, isRecentsClass());
                 }
-                for (AccessibilityNodeInfo container : root.findAccessibilityNodeInfosByViewId(
-                        root.getPackageName() + CONTAINER_ID)) {
-                    RecentsScanner.Result inside =
-                            RecentsScanner.scan(container, screen(), names, false, true);
-                    if (inside.recents) {
-                        return inside;
-                    }
-                }
-                if (result.recents) {
+                if (result != null && result.recents) {
                     return result;
                 }
             }
         } catch (RuntimeException e) {
             // The launcher went away in the middle of the scan.
             Log.w(TAG, "Scan failed", e);
+        }
+        return null;
+    }
+
+    /** Quick, because only the part of the window with the cards is read, and nothing at home. */
+    @Nullable
+    private RecentsScanner.Result scanContainer(AccessibilityNodeInfo root, String launcher,
+                                                Map<String, String> names) {
+        for (AccessibilityNodeInfo container
+                : root.findAccessibilityNodeInfosByViewId(launcher + CONTAINER_ID)) {
+            boolean fresh = ++scans % FRESH_EVERY == 0;
+            RecentsScanner.Result result = RecentsScanner.scan(container, screen(), names, false, fresh);
+            if (!fresh && result.locked.isEmpty()) {
+                result = RecentsScanner.scan(container, screen(), names, false, true);
+            }
+            if (result.recents) {
+                if (!result.locked.isEmpty()) {
+                    containerLauncher = launcher;
+                }
+                return result;
+            }
         }
         return null;
     }

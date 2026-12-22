@@ -42,26 +42,22 @@
                     android:layout_marginBottom="16dp" />
 
                 <EditText
+                    style="@style/Widget.Applock.Field"
                     android:id="@+id/newPinInput"
                     android:textAlignment="viewStart"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
                     android:hint="@string/settings_pin_hint"
                     android:inputType="numberPassword"
                     android:maxLength="12"
-                    android:importantForAutofill="no"
-                    android:minHeight="56dp" />
+                    android:importantForAutofill="no" />
 
                 <EditText
+                    style="@style/Widget.Applock.Field"
                     android:id="@+id/confirmPinInput"
                     android:textAlignment="viewStart"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
                     android:hint="@string/pin_confirm_hint"
                     android:inputType="numberPassword"
                     android:maxLength="12"
-                    android:importantForAutofill="no"
-                    android:minHeight="56dp" />
+                    android:importantForAutofill="no" />
 
                 <com.ahcrazy.applock.PatternView
                     android:id="@+id/newPattern"

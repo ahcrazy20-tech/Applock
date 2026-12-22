@@ -15,12 +15,17 @@ import java.util.regex.Pattern;
  */
 final class RecentsScanner {
 
-    /** One preview that must be covered. */
+    /** One preview. */
     static final class Card {
         final AccessibilityNodeInfo node;
         /** The locked app, or null when the launcher does not say which app this is. */
         final String packageName;
-        final Rect bounds;
+        /** Where it was at {@link #sampledAtMs}. */
+        Rect bounds;
+        long sampledAtMs;
+        boolean visible;
+        /** Cards with a higher number are drawn over it, or -1 when that cannot be told. */
+        int order = -1;
         /** A view id inside it says that this is a preview. */
         private boolean known;
 
@@ -37,6 +42,8 @@ final class RecentsScanner {
         /** At least one preview could be told apart, so the cards not listed are known to be fine. */
         boolean readable;
         final List<Card> locked = new ArrayList<>();
+        /** Previews that stay visible; they may lie on top of a locked one. */
+        final List<Card> others = new ArrayList<>();
     }
 
     private static final int MAX_NODES = 600;
@@ -102,6 +109,8 @@ final class RecentsScanner {
                 // Cards still off screen are found early, so they are covered when they slide in.
                 && (isCardSized(bounds) || (!visible && parentIsContainer && node.getChildCount() > 0))) {
             card = new Card(node, null, bounds);
+            card.visible = visible;
+            card.order = parentIsContainer ? node.getDrawingOrder() : -1;
         }
         if (task && card != null) {
             card.known = true;
@@ -131,16 +140,29 @@ final class RecentsScanner {
             // The name is still loading: covered until it is known.
             cover(card, null);
         }
+        if (card != null && card.node == node && card.order >= 0 && !isCovered(card)) {
+            result.others.add(card);
+        }
         return hasText;
     }
 
     private void cover(Card card, String packageName) {
+        if (isCovered(card)) {
+            return;
+        }
+        Card locked = new Card(card.node, packageName, card.bounds);
+        locked.visible = card.visible;
+        locked.order = card.order;
+        result.locked.add(locked);
+    }
+
+    private boolean isCovered(Card card) {
         for (Card known : result.locked) {
             if (known.node == card.node) {
-                return;
+                return true;
             }
         }
-        result.locked.add(new Card(card.node, packageName, card.bounds));
+        return false;
     }
 
     /** Large enough to show content, but not the whole screen. */

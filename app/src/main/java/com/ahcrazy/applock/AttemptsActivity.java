@@ -42,6 +42,7 @@ public class AttemptsActivity extends SecureActivity {
     private void show() {
         List<AttemptLog.Entry> entries = AttemptLog.read(this);
         findViewById(R.id.noAttempts).setVisibility(entries.isEmpty() ? View.VISIBLE : View.GONE);
+        findViewById(R.id.attemptCard).setVisibility(entries.isEmpty() ? View.GONE : View.VISIBLE);
         findViewById(R.id.btnClearAttempts).setVisibility(entries.isEmpty() ? View.GONE : View.VISIBLE);
         ViewGroup list = findViewById(R.id.attemptList);
         list.removeAllViews();
