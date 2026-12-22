@@ -34,7 +34,7 @@ public class LockStateManagerTest {
         long t = 10_000L;
 
         assertTrue(manager.shouldPromptLock(locked(), CHAT, OWN, false, t, AppLockSettings.RELOCK_IMMEDIATE));
-        manager.markPendingAuth(CHAT);
+        manager.markPendingAuth(CHAT, t);
         assertEquals(LockStateManager.LockState.PENDING_AUTH,
                 manager.getState(CHAT, t, AppLockSettings.RELOCK_IMMEDIATE));
 
@@ -53,7 +53,7 @@ public class LockStateManagerTest {
         LockStateManager manager = new LockStateManager();
         long t = 10_000L;
 
-        manager.markPendingAuth(CHAT);
+        manager.markPendingAuth(CHAT, t);
         manager.markAuthenticated(CHAT, t);
         assertFalse(manager.shouldPromptLock(locked(), CHAT, OWN, false, t + 500L, AppLockSettings.RELOCK_IMMEDIATE));
 
@@ -103,5 +103,32 @@ public class LockStateManagerTest {
                 true, 1_000L, AppLockSettings.RELOCK_IMMEDIATE));
         assertFalse(manager.shouldPromptLock(Collections.emptySet(), "com.android.settings", OWN,
                 false, 1_000L, AppLockSettings.RELOCK_IMMEDIATE));
+    }
+
+    @Test
+    public void lockScreenThatNeverAppearedIsRequestedAgain() {
+        LockStateManager manager = new LockStateManager();
+        manager.markPendingAuth(CHAT, 1_000L);
+        assertFalse(manager.shouldPromptLock(locked(), CHAT, OWN, false, 2_000L, 0L));
+        assertTrue(manager.shouldPromptLock(locked(), CHAT, OWN, false, 3_100L, 0L));
+    }
+
+    @Test
+    public void lockScreenIsNotRequestedAgainWhileItShows() {
+        LockStateManager manager = new LockStateManager();
+        manager.markPendingAuth(CHAT, 1_000L);
+        manager.setLockScreenVisible(true);
+        assertFalse(manager.shouldPromptLock(locked(), CHAT, OWN, false, 60_000L, 0L));
+        manager.setLockScreenVisible(false);
+        assertTrue(manager.shouldPromptLock(locked(), CHAT, OWN, false, 60_500L, 0L));
+    }
+
+    @Test
+    public void leavingGraceIsShortAndNeverUnlocks() {
+        LockStateManager manager = new LockStateManager();
+        manager.markPendingAuth(CHAT, 1_000L);
+        manager.cancelAndLeave(CHAT, 5_000L);
+        assertFalse(manager.shouldPromptLock(locked(), CHAT, OWN, false, 5_300L, 0L));
+        assertTrue(manager.shouldPromptLock(locked(), CHAT, OWN, false, 5_900L, 0L));
     }
 }

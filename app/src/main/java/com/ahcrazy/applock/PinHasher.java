@@ -19,8 +19,8 @@ import javax.crypto.spec.PBEKeySpec;
  */
 public final class PinHasher {
 
-    private static final int MIN_LENGTH = 4;
-    private static final int MAX_LENGTH = 12;
+    static final int MIN_LENGTH = 4;
+    static final int MAX_LENGTH = 12;
 
     public static final String PBKDF2_ALGORITHM = "PBKDF2WithHmacSHA256";
     public static final String PBKDF2_PREFIX = "pbkdf2_sha256$";
@@ -139,6 +139,23 @@ public final class PinHasher {
         for (int i = 0; i < length; i++) {
             char c = pin.charAt(i);
             if (c < '0' || c > '9') {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** True for PINs people guess first: one repeated digit, or a straight run such as 1234. */
+    public static boolean isWeakPin(String pin) {
+        if (!isValidPin(pin)) {
+            return true;
+        }
+        int step = pin.charAt(1) - pin.charAt(0);
+        if (step < -1 || step > 1) {
+            return false;
+        }
+        for (int i = 2; i < pin.length(); i++) {
+            if (pin.charAt(i) - pin.charAt(i - 1) != step) {
                 return false;
             }
         }

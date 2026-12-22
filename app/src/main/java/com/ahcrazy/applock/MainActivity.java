@@ -55,7 +55,8 @@ public class MainActivity extends AppCompatActivity {
             startActivity(intent);
         }));
 
-        btnSettings.setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
+        btnSettings.setOnClickListener(v -> PinGate.require(this, () ->
+                startActivity(new Intent(this, SettingsActivity.class))));
 
         btnCheckUpdates.setOnClickListener(v -> AppUpdater.checkForUpdates(this));
 
@@ -70,20 +71,16 @@ public class MainActivity extends AppCompatActivity {
                 openOverlaySettings();
                 return;
             }
-            AppLockSettings.setProtectionEnabled(this, true);
-            Intent serviceIntent = new Intent(this, AppLockService.class);
-            try {
-                ContextCompat.startForegroundService(this, serviceIntent);
-                Toast.makeText(this, "AppLock Service Started", Toast.LENGTH_SHORT).show();
-            } catch (Exception e) {
-                Toast.makeText(this, "Failed to start service: " + e.getMessage(), Toast.LENGTH_LONG).show();
-            }
+            boolean started = ProtectionController.setEnabled(this, true);
+            Toast.makeText(this, started ? R.string.settings_protection_on : R.string.service_start_failed,
+                    Toast.LENGTH_LONG).show();
         }));
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        ProtectionController.startIfEnabled(this);
         TextView statusText = findViewById(R.id.statusText);
         boolean instantActive = AppLockAccessibilityService.isServiceConnected();
         boolean adminActive = AppLockDeviceAdminReceiver.isAdminActive(this);
@@ -95,7 +92,11 @@ public class MainActivity extends AppCompatActivity {
                 ? R.string.btn_device_admin_active
                 : R.string.btn_device_admin);
 
-        if (instantActive && canDrawOverlays()) {
+        if (!AppLockSettings.hasPin(this)) {
+            statusText.setText(R.string.status_no_pin);
+        } else if (!AppLockSettings.isProtectionEnabled(this)) {
+            statusText.setText(R.string.settings_protection_off);
+        } else if (instantActive && canDrawOverlays()) {
             statusText.setText("Instant Battery-Saver Lock Active.");
         } else if (!hasUsageStatsPermission() && !instantActive) {
             statusText.setText("Enable Instant Lock (Accessibility) or Usage Stats permission.");

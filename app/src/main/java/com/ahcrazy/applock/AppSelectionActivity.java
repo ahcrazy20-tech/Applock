@@ -1,7 +1,6 @@
 package com.ahcrazy.applock;
 
 import android.content.Context;
-import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.graphics.drawable.Drawable;
@@ -15,22 +14,15 @@ import android.widget.ImageView;
 import android.widget.ListView;
 import android.widget.TextView;
 
-import androidx.appcompat.app.AppCompatActivity;
-
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-public class AppSelectionActivity extends AppCompatActivity {
-
-    public static final String PREF_NAME = "AppLockPrefs";
-    public static final String KEY_LOCKED_APPS = "locked_apps";
+public class AppSelectionActivity extends SecureActivity {
 
     private List<AppInfo> appList = new ArrayList<>();
     private AppAdapter adapter;
-    private SharedPreferences prefs;
 
     public static class AppInfo {
         String name;
@@ -42,13 +34,11 @@ public class AppSelectionActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        getWindow().setFlags(
-                android.view.WindowManager.LayoutParams.FLAG_SECURE,
-                android.view.WindowManager.LayoutParams.FLAG_SECURE
-        );
+        if (isFinishing()) {
+            return;
+        }
         setContentView(R.layout.activity_app_selection);
 
-        prefs = AppLockSettings.prefs(this);
         ListView listView = findViewById(R.id.listViewApps);
 
         loadInstalledApps();
@@ -59,7 +49,7 @@ public class AppSelectionActivity extends AppCompatActivity {
         listView.setOnItemClickListener((parent, view, position, id) -> {
             AppInfo info = appList.get(position);
             info.isLocked = !info.isLocked;
-            saveLockedApps();
+            AppLockSettings.setAppLocked(this, info.packageName, info.isLocked);
             adapter.notifyDataSetChanged();
         });
     }
@@ -87,16 +77,6 @@ public class AppSelectionActivity extends AppCompatActivity {
 
         // Sort alphabetically
         Collections.sort(appList, (a, b) -> a.name.compareToIgnoreCase(b.name));
-    }
-
-    private void saveLockedApps() {
-        Set<String> lockedSet = new HashSet<>();
-        for (AppInfo info : appList) {
-            if (info.isLocked) {
-                lockedSet.add(info.packageName);
-            }
-        }
-        AppLockSettings.setLockedApps(this, lockedSet);
     }
 
     private static class AppAdapter extends BaseAdapter {

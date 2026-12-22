@@ -73,4 +73,14 @@ public class PinHasherTest {
         assertFalse(PinHasher.isValidPin("1234567890123"));
         assertFalse(PinHasher.isValidPin("12a4"));
     }
+
+    @Test
+    public void flagsPinsThatAreGuessedFirst() {
+        for (String weak : new String[]{"0000", "1234", "98765", "12"}) {
+            assertTrue(weak, PinHasher.isWeakPin(weak));
+        }
+        for (String fine : new String[]{"2580", "1224", "1357"}) {
+            assertFalse(fine, PinHasher.isWeakPin(fine));
+        }
+    }
 }

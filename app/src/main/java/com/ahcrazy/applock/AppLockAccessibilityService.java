@@ -31,7 +31,6 @@ public class AppLockAccessibilityService extends AccessibilityService {
     private volatile boolean cachedEngineEnabled = true;
     private volatile long cachedRelockTimeoutMs = AppLockSettings.RELOCK_IMMEDIATE;
 
-    private String lastHandledPackage = "";
     private BroadcastReceiver screenOffReceiver;
     private SharedPreferences.OnSharedPreferenceChangeListener prefListener;
 
@@ -55,7 +54,6 @@ public class AppLockAccessibilityService extends AccessibilityService {
             public void onReceive(Context context, Intent intent) {
                 if (intent != null && Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
                     LockStateManager.getInstance().onScreenOff();
-                    lastHandledPackage = "";
                 }
             }
         };
@@ -101,16 +99,10 @@ public class AppLockAccessibilityService extends AccessibilityService {
         LockStateManager stateManager = LockStateManager.getInstance();
         if (stateManager.shouldPromptLock(cachedLockedApps, pkg, getPackageName(),
                 cachedAntiTamperEnabled, nowElapsedMs, cachedRelockTimeoutMs)) {
-            if (!pkg.equals(lastHandledPackage)
-                    || stateManager.getPendingPackage() == null) {
-                lastHandledPackage = pkg;
-                stateManager.markPendingAuth(pkg);
-                if (!LockScreenLauncher.launch(this, pkg)) {
-                    stateManager.cancelAuthentication(pkg);
-                }
+            stateManager.markPendingAuth(pkg, nowElapsedMs);
+            if (!LockScreenLauncher.launch(this, pkg)) {
+                stateManager.cancelAuthentication(pkg);
             }
-        } else {
-            lastHandledPackage = pkg;
         }
     }
 

@@ -40,6 +40,17 @@
             android:name=".SettingsActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".PinSetupActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".RecoveryActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- Own task (taskAffinity="") with no animation so the lock screen appears instantaneously
              and reveals the locked app underneath after authentication. -->
         <activity
@@ -47,7 +58,6 @@
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleInstance"
-            android:noHistory="true"
             android:taskAffinity="" />
 
         <service
@@ -89,12 +99,9 @@
 
         <receiver
             android:name=".BootReceiver"
-            android:directBootAware="true"
-            android:enabled="true"
-            android:exported="true">
+            android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
