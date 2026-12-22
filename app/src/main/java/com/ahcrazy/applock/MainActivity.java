@@ -166,6 +166,10 @@ public class MainActivity extends BaseActivity {
         if (power != null && !power.isIgnoringBatteryOptimizations(getPackageName())) {
             addStep(R.string.step_battery_title, R.string.step_battery_desc, true, this::requestBatteryExemption);
         }
+        if (AppLockAccessibilityService.isServiceConnected() && !ForegroundDetector.hasPermission(this)) {
+            addStep(R.string.step_backup_title, R.string.step_backup_desc, true, () ->
+                    SystemScreens.open(this, new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
+        }
         if (!AppLockDeviceAdminReceiver.isAdminActive(this)) {
             addStep(R.string.step_admin_title, R.string.settings_admin_desc, true, () ->
                     SystemScreens.open(this, AppLockDeviceAdminReceiver.enableIntent(this)));

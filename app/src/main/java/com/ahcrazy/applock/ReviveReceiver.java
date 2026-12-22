@@ -20,11 +20,10 @@ import android.os.SystemClock;
  */
 public class ReviveReceiver extends BroadcastReceiver {
 
-    /** How often the service moves the alarm while it is the only thing that locks apps. */
-    static final long PUSH_MS = 20_000L;
-    private static final long WHILE_POLLING_MS = 30_000L;
-    /** Android itself brings the accessibility engine back, so the service only checks each minute. */
-    private static final long WITH_ACCESSIBILITY_MS = 75_000L;
+    /** How often the service moves the alarm while the screen is on. It is polling anyway then. */
+    static final long PUSH_POLLING_MS = 5_000L;
+    /** With the accessibility engine the service has nothing else to do, so it wakes up less often. */
+    static final long PUSH_IDLE_MS = 20_000L;
     /** Nobody uses a dark phone; the alarm still has to be there when it lights up. */
     private static final long WHILE_SCREEN_OFF_MS = 15 * 60_000L;
     /** After Android refused the restart. */
@@ -50,7 +49,7 @@ public class ReviveReceiver extends BroadcastReceiver {
             armIn(context, WHILE_SCREEN_OFF_MS);
         } else {
             armIn(context, AppLockAccessibilityService.isServiceConnected()
-                    ? WITH_ACCESSIBILITY_MS : WHILE_POLLING_MS);
+                    ? PUSH_IDLE_MS + 10_000L : PUSH_POLLING_MS + 5_000L);
         }
     }
 

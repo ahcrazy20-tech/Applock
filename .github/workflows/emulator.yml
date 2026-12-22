@@ -54,7 +54,7 @@ jobs:
       matrix:
         # Android 15 and newer refuse most restarts of a service from the background.
         api-level: [34, 36]
-        engine: [usage, accessibility]
+        engine: [usage, accessibility, accessibility-only]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

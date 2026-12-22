@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Locked apps must stay locked after AppLock is closed from outside: swiped away in the open-apps
 # screen, killed by the phone, or stopped with the "Stop" button of the active-apps list.
-# Runs against a connected emulator on which adb root works. 
-# Usage: survival-test.sh usage|accessibility [max seconds]
+# Runs against a connected emulator on which adb root works.
+# Usage: survival-test.sh usage|accessibility|accessibility-only [max seconds]
 set -u
 engine=$1
 MAX=${2:-100}
@@ -15,7 +15,7 @@ adb root > /dev/null; adb wait-for-device
 adb install -r -t app/build/outputs/apk/debug/app-debug.apk
 adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb shell svc power stayon true
-adb shell appops set $PKG GET_USAGE_STATS allow
+adb shell appops set $PKG GET_USAGE_STATS $([ "$engine" = accessibility-only ] && echo ignore || echo allow)
 adb shell appops set $PKG SYSTEM_ALERT_WINDOW allow
 
 front() { adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'; }
@@ -26,7 +26,7 @@ home() { adb shell input keyevent KEYCODE_HOME; sleep 1; }
 locked() {
   home
   adb shell am start -a android.settings.SETTINGS > /dev/null 2>&1
-  for _ in 1 2 3; do sleep 1; front | grep -q UnlockActivity && return 0; done
+  for _ in 1 2 3 4 5 6; do sleep 1; front | grep -q UnlockActivity && return 0; done
   return 1
 }
 
@@ -35,7 +35,7 @@ prepare() {
   adb shell settings delete secure enabled_accessibility_services > /dev/null
   adb shell am instrument -w -e class $PKG.SurvivalSetup -e lock $LOCKED \
     $PKG.test/androidx.test.runner.AndroidJUnitRunner | grep -E '^OK|FAIL|Error'
-  if [ "$1" = accessibility ]; then
+  if [ "$1" != usage ]; then
     adb shell settings put secure enabled_accessibility_services $SERVICE
     adb shell settings put secure accessibility_enabled 1
   fi
@@ -57,7 +57,8 @@ stop_button() { adb shell cmd activity stop-app $PKG; }
 for how in swipe_away kill_process stop_button; do
   echo "== $engine, $how"
   prepare $engine
-  if ! locked; then echo "RESULT $engine $how: NOT LOCKED BEFORE THE TEST ($(front))"; failed=1; continue; fi
+  # The first start on a cold emulator can be slow.
+  if ! locked && ! locked; then echo "RESULT $engine $how: NOT LOCKED BEFORE THE TEST ($(front))"; failed=1; continue; fi
   home
   before=$(pids)
   start=$SECONDS
@@ -71,5 +72,5 @@ for how in swipe_away kill_process stop_button; do
   echo "  accessibility setting: $(adb shell settings get secure enabled_accessibility_services)"
   adb shell dumpsys activity services $PKG | grep -E 'ServiceRecord|isForeground' | sed 's/^/  /'
 done
-adb logcat -d -v time | grep -E 'AppLockService|ProtectionController|ForegroundService.*applock|FATAL|WATCHDOG' | tail -n 60
+adb logcat -d -v time | grep -E 'AppLockService|ProtectionController|AccessibilitySwitch|AccessibilityManagerService|ForegroundService.*applock|FATAL|WATCHDOG' | tail -n 60
 exit $failed

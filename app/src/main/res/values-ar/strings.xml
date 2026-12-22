@@ -113,6 +113,8 @@
     <string name="step_notifications_desc">عشان AppLock ينبهك لو الحماية وقفت.</string>
     <string name="step_battery_title">خلي AppLock شغال</string>
     <string name="step_battery_desc">من غيره الموبايل ممكن يقفل AppLock، وتطبيقاتك تفضل مفتوحة لحد ما يرجع.</string>
+    <string name="step_backup_title">ضيف طريقة قفل احتياطية</string>
+    <string name="step_backup_desc">اسمح بالوصول لبيانات الاستخدام. لو الموبايل وقّف القفل الفوري، AppLock هيكمّل بيها.</string>
     <string name="step_admin_title">امنع مسح التطبيق</string>
     <string name="step_action">جهّز</string>
     <string name="disclosure_title">القفل الفوري وخصوصيتك</string>

@@ -33,6 +33,9 @@ public class AppLockService extends Service {
     private static final long KEYGUARD_MS = 2_000L;
     private static final long HEALTH_CHECK_MS = 60_000L;
 
+    /** Time Android gets to connect the accessibility engine before AppLock asks for it. */
+    private static final long RECONNECT_AFTER_MS = 4_000L;
+
     private static volatile AppLockService instance;
 
     private HandlerThread workerThread;
@@ -42,6 +45,7 @@ public class AppLockService extends Service {
     private volatile boolean screenOn = true;
     private long nextHealthCheckMs;
     private long lastPushMs = -HEALTH_CHECK_MS;
+    private long reconnectAtMs;
 
     private LockRules.Watcher rules;
     private ForegroundDetector detector;
@@ -71,6 +75,7 @@ public class AppLockService extends Service {
         workerThread.start();
         worker = new Handler(workerThread.getLooper());
         rules = new LockRules.Watcher(this, AppLockService::wake);
+        reconnectAtMs = android.os.SystemClock.elapsedRealtime() + RECONNECT_AFTER_MS;
         instance = this;
 
         screenReceiver = new BroadcastReceiver() {
@@ -138,7 +143,7 @@ public class AppLockService extends Service {
         LockRules current = rules.get();
         boolean accessibilityWorks = current.accessibilityEngineEnabled
                 && AppLockAccessibilityService.isServiceConnected();
-        long pushMs = accessibilityWorks ? HEALTH_CHECK_MS : ReviveReceiver.PUSH_MS;
+        long pushMs = accessibilityWorks ? ReviveReceiver.PUSH_IDLE_MS : ReviveReceiver.PUSH_POLLING_MS;
         if (now - lastPushMs >= pushMs) {
             lastPushMs = now;
             ReviveReceiver.arm(this);
@@ -147,6 +152,10 @@ public class AppLockService extends Service {
             // The other engine is told about every app switch and calls wake() when it stops.
             schedule(Math.min(nextHealthCheckMs, lastPushMs + pushMs) - now);
             return;
+        }
+        if (now >= reconnectAtMs) {
+            reconnectAtMs = Long.MAX_VALUE;
+            AccessibilitySwitch.reconnectIfStuck(this);
         }
         if (LockEngine.isKeyguardShowing(this)) {
             schedule(KEYGUARD_MS);

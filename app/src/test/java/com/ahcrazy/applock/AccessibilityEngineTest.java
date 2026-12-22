@@ -151,7 +151,7 @@ public class AccessibilityEngineTest {
         try {
             worker.idle();
             assertTrue("no polling while app switches are reported",
-                    worker.getNextScheduledTaskTime().minus(now()).toMillis() > 30_000L);
+                    worker.getNextScheduledTaskTime().minus(now()).toMillis() > 15_000L);
             service.onDestroy();
             worker.idle();
             assertTrue("polling takes over at once",
