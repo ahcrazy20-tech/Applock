@@ -187,11 +187,15 @@ final class CardFollower {
     }
 
     private boolean sample(RecentsScanner.Card card) {
+        long asked = SystemClock.uptimeMillis();
         if (!card.node.refresh()) {
             return false;
         }
         Rect now = new Rect();
         card.node.getBoundsInScreen(now);
+        android.util.Log.i("RecentsCoverTest", "TIME ask " + asked + " took "
+                + (SystemClock.uptimeMillis() - asked) + " " + card.packageName + " " + now.left + ".." + now.right
+                + " " + card.node.isVisibleToUser());
         card.sampledAtMs = SystemClock.uptimeMillis();
         card.visible = card.node.isVisibleToUser();
         if (!now.equals(card.bounds)) {
