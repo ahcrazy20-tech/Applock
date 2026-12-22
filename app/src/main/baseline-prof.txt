@@ -1,0 +1,2 @@
+HSPLcom/ahcrazy/applock/**;->**(**)**
+Lcom/ahcrazy/applock/**;

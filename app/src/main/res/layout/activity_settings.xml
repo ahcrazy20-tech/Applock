@@ -30,159 +30,220 @@
                 style="@style/Widget.Applock.Section"
                 android:text="@string/section_unlock" />
 
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/biometricSwitch"
-                style="@style/Widget.Applock.Switch"
-                android:text="@string/settings_biometric" />
+            <com.google.android.material.card.MaterialCardView style="@style/Widget.Applock.Group">
 
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/shuffleSwitch"
-                style="@style/Widget.Applock.Switch"
-                android:text="@string/settings_shuffle" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingVertical="8dp">
 
-            <TextView
-                style="@style/Widget.Applock.Hint"
-                android:text="@string/settings_shuffle_desc" />
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/biometricSwitch"
+                        style="@style/Widget.Applock.Switch"
+                        android:text="@string/settings_biometric" />
 
-            <include
-                android:id="@+id/relockRow"
-                layout="@layout/item_setting" />
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/shuffleSwitch"
+                        style="@style/Widget.Applock.Switch"
+                        android:text="@string/settings_shuffle" />
 
-            <include
-                android:id="@+id/scheduleRow"
-                layout="@layout/item_setting" />
+                    <TextView
+                        style="@style/Widget.Applock.Hint"
+                        android:text="@string/settings_shuffle_desc" />
+
+                    <include
+                        android:id="@+id/relockRow"
+                        layout="@layout/item_setting" />
+
+                    <include
+                        android:id="@+id/scheduleRow"
+                        layout="@layout/item_setting" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
 
             <TextView
                 style="@style/Widget.Applock.Section"
                 android:text="@string/section_protection" />
 
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/antiTamperSwitch"
-                style="@style/Widget.Applock.Switch"
-                android:text="@string/settings_anti_tamper" />
+            <com.google.android.material.card.MaterialCardView style="@style/Widget.Applock.Group">
 
-            <TextView
-                style="@style/Widget.Applock.Hint"
-                android:text="@string/settings_anti_tamper_desc" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingVertical="8dp">
 
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/engineSwitch"
-                style="@style/Widget.Applock.Switch"
-                android:text="@string/settings_engine" />
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/antiTamperSwitch"
+                        style="@style/Widget.Applock.Switch"
+                        android:text="@string/settings_anti_tamper" />
 
-            <TextView
-                style="@style/Widget.Applock.Hint"
-                android:text="@string/settings_engine_desc" />
+                    <TextView
+                        style="@style/Widget.Applock.Hint"
+                        android:text="@string/settings_anti_tamper_desc" />
 
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/adminSwitch"
-                style="@style/Widget.Applock.Switch"
-                android:text="@string/settings_admin" />
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/engineSwitch"
+                        style="@style/Widget.Applock.Switch"
+                        android:text="@string/settings_engine" />
 
-            <TextView
-                style="@style/Widget.Applock.Hint"
-                android:text="@string/settings_admin_desc" />
+                    <TextView
+                        style="@style/Widget.Applock.Hint"
+                        android:text="@string/settings_engine_desc" />
 
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/newAppSwitch"
-                style="@style/Widget.Applock.Switch"
-                android:text="@string/settings_new_app" />
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/adminSwitch"
+                        style="@style/Widget.Applock.Switch"
+                        android:text="@string/settings_admin" />
 
-            <TextView
-                style="@style/Widget.Applock.Hint"
-                android:text="@string/settings_new_app_desc" />
+                    <TextView
+                        style="@style/Widget.Applock.Hint"
+                        android:text="@string/settings_admin_desc" />
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/newAppSwitch"
+                        style="@style/Widget.Applock.Switch"
+                        android:text="@string/settings_new_app" />
+
+                    <TextView
+                        style="@style/Widget.Applock.Hint"
+                        android:text="@string/settings_new_app_desc" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
 
             <TextView
                 style="@style/Widget.Applock.Section"
                 android:text="@string/section_privacy" />
 
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/hideInRecentsSwitch"
-                style="@style/Widget.Applock.Switch"
-                android:text="@string/settings_hide_in_recents" />
+            <com.google.android.material.card.MaterialCardView style="@style/Widget.Applock.Group">
 
-            <TextView
-                style="@style/Widget.Applock.Hint"
-                android:text="@string/settings_hide_in_recents_desc" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingVertical="8dp">
 
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/hideNotificationsSwitch"
-                style="@style/Widget.Applock.Switch"
-                android:text="@string/settings_hide_notifications" />
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/hideInRecentsSwitch"
+                        style="@style/Widget.Applock.Switch"
+                        android:text="@string/settings_hide_in_recents" />
 
-            <TextView
-                style="@style/Widget.Applock.Hint"
-                android:text="@string/settings_hide_notifications_desc" />
+                    <TextView
+                        style="@style/Widget.Applock.Hint"
+                        android:text="@string/settings_hide_in_recents_desc" />
 
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/photoSwitch"
-                style="@style/Widget.Applock.Switch"
-                android:text="@string/settings_photo" />
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/hideNotificationsSwitch"
+                        style="@style/Widget.Applock.Switch"
+                        android:text="@string/settings_hide_notifications" />
 
-            <TextView
-                android:id="@+id/photoHint"
-                style="@style/Widget.Applock.Hint"
-                android:text="@string/settings_photo_desc" />
+                    <TextView
+                        style="@style/Widget.Applock.Hint"
+                        android:text="@string/settings_hide_notifications_desc" />
 
-            <include
-                android:id="@+id/attemptsRow"
-                layout="@layout/item_setting" />
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/photoSwitch"
+                        style="@style/Widget.Applock.Switch"
+                        android:text="@string/settings_photo" />
+
+                    <TextView
+                        android:id="@+id/photoHint"
+                        style="@style/Widget.Applock.Hint"
+                        android:text="@string/settings_photo_desc" />
+
+                    <include
+                        android:id="@+id/attemptsRow"
+                        layout="@layout/item_setting" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
 
             <TextView
                 style="@style/Widget.Applock.Section"
                 android:text="@string/section_look" />
 
-            <include
-                android:id="@+id/nightRow"
-                layout="@layout/item_setting" />
+            <com.google.android.material.card.MaterialCardView style="@style/Widget.Applock.Group">
 
-            <include
-                android:id="@+id/accentRow"
-                layout="@layout/item_setting" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingVertical="8dp">
+
+                    <include
+                        android:id="@+id/nightRow"
+                        layout="@layout/item_setting" />
+
+                    <include
+                        android:id="@+id/accentRow"
+                        layout="@layout/item_setting" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
 
             <TextView
                 style="@style/Widget.Applock.Section"
                 android:text="@string/section_help" />
 
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/autoUpdateSwitch"
-                style="@style/Widget.Applock.Switch"
-                android:text="@string/settings_auto_update" />
+            <com.google.android.material.card.MaterialCardView style="@style/Widget.Applock.Group">
 
-            <TextView
-                style="@style/Widget.Applock.Hint"
-                android:text="@string/settings_auto_update_desc" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingVertical="8dp">
 
-            <include
-                android:id="@+id/backupRow"
-                layout="@layout/item_setting" />
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/autoUpdateSwitch"
+                        style="@style/Widget.Applock.Switch"
+                        android:text="@string/settings_auto_update" />
 
-            <include
-                android:id="@+id/restoreRow"
-                layout="@layout/item_setting" />
+                    <TextView
+                        style="@style/Widget.Applock.Hint"
+                        android:text="@string/settings_auto_update_desc" />
 
-            <include
-                android:id="@+id/reportRow"
-                layout="@layout/item_setting" />
+                    <include
+                        android:id="@+id/backupRow"
+                        layout="@layout/item_setting" />
+
+                    <include
+                        android:id="@+id/restoreRow"
+                        layout="@layout/item_setting" />
+
+                    <include
+                        android:id="@+id/reportRow"
+                        layout="@layout/item_setting" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
 
             <TextView
                 style="@style/Widget.Applock.Section"
                 android:text="@string/section_credentials" />
 
-            <Button
-                android:id="@+id/btnChangePin"
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/settings_change_pin"
-                android:layout_marginTop="8dp" />
+            <com.google.android.material.card.MaterialCardView style="@style/Widget.Applock.Group">
 
-            <Button
-                android:id="@+id/btnNewRecoveryCode"
-                style="@style/Widget.Material3.Button.OutlinedButton"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/settings_new_recovery_code" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="16dp"
+                    android:paddingVertical="12dp">
+
+                    <Button
+                        android:id="@+id/btnChangePin"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/settings_change_pin"
+                        android:layout_marginTop="8dp" />
+
+                    <Button
+                        android:id="@+id/btnNewRecoveryCode"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/settings_new_recovery_code" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
         </LinearLayout>
     </ScrollView>
 </LinearLayout>

@@ -86,7 +86,14 @@
     <string name="recovery_code_saved">حفظت الكود</string>
     <string name="done">تمام</string>
     <string name="status_on">تطبيقاتك محمية</string>
-    <string name="status_on_detail">%1$d تطبيقات مقفولة</string>
+    <plurals name="apps_locked">
+        <item quantity="zero">مفيش تطبيقات مقفولة</item>
+        <item quantity="one">تطبيق واحد مقفول</item>
+        <item quantity="two">تطبيقين مقفولين</item>
+        <item quantity="few">%1$d تطبيقات مقفولة</item>
+        <item quantity="many">%1$d تطبيق مقفول</item>
+        <item quantity="other">%1$d تطبيق مقفول</item>
+    </plurals>
     <string name="status_off">الحماية مقفولة</string>
     <string name="status_off_detail">التطبيقات المقفولة بتفتح من غير رقم سري.</string>
     <string name="status_setup">كمّل التجهيز</string>

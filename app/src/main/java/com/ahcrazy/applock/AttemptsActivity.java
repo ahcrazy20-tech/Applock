@@ -14,12 +14,16 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.io.File;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /** Lists failed unlock attempts, with the photo when one was taken. */
 public class AttemptsActivity extends SecureActivity {
 
     private static final int THUMBNAIL_SAMPLE = 8;
     private static final int FULL_SAMPLE = 2;
+
+    private final ExecutorService loader = Executors.newSingleThreadExecutor();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -48,15 +52,30 @@ public class AttemptsActivity extends SecureActivity {
             ((TextView) row.findViewById(R.id.attemptTime)).setText(DateUtils.formatDateTime(this,
                     entry.timeMs, DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_TIME));
             ImageView photo = row.findViewById(R.id.attemptPhoto);
-            Bitmap thumbnail = load(entry, THUMBNAIL_SAMPLE);
-            if (thumbnail != null) {
-                photo.setVisibility(View.VISIBLE);
-                photo.setImageBitmap(thumbnail);
-                photo.setContentDescription(getString(R.string.attempt_photo));
-                photo.setOnClickListener(v -> showPhoto(entry));
-            }
             list.addView(row);
+            if (entry.photo != null) {
+                loader.execute(() -> {
+                    Bitmap thumbnail = load(entry, THUMBNAIL_SAMPLE);
+                    runOnUiThread(() -> showThumbnail(photo, thumbnail, entry));
+                });
+            }
         }
+    }
+
+    private void showThumbnail(ImageView photo, Bitmap thumbnail, AttemptLog.Entry entry) {
+        if (thumbnail == null || isDestroyed()) {
+            return;
+        }
+        photo.setVisibility(View.VISIBLE);
+        photo.setImageBitmap(thumbnail);
+        photo.setContentDescription(getString(R.string.attempt_photo));
+        photo.setOnClickListener(v -> showPhoto(entry));
+    }
+
+    @Override
+    protected void onDestroy() {
+        loader.shutdown();
+        super.onDestroy();
     }
 
     private Bitmap load(AttemptLog.Entry entry, int sample) {

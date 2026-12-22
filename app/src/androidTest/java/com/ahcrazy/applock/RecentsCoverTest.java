@@ -159,6 +159,11 @@ public class RecentsCoverTest {
         automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME);
         SystemClock.sleep(3000);
         assertTrue("nothing is covered at home", RecentsGuard.shown.isEmpty());
+        int looks = RecentsGuard.totalLooks;
+        SystemClock.sleep(5000);
+        looks = RecentsGuard.totalLooks - looks;
+        Log.i(TAG, "Looks in 5 s at home: " + looks);
+        assertTrue("home is searched all the time: " + looks, looks < 40);
         automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_RECENTS);
         waitFor("cover from home", this::lockedCovered);
         assertCoverIsOnScreen("from-home");
@@ -185,6 +190,44 @@ public class RecentsCoverTest {
         }
         automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME);
         waitFor("cover gone at home", () -> RecentsGuard.shown.isEmpty());
+    }
+
+    /** Right after its first start the launcher puts a tip over the cards, sooner or later. */
+    @Test
+    public void previewIsCoveredWhileTheLauncherShowsItsFirstTips() throws Exception {
+        String launcher = context.getPackageManager().resolveActivity(new Intent(Intent.ACTION_MAIN)
+                .addCategory(Intent.CATEGORY_HOME), 0).activityInfo.packageName;
+        StringBuilder missed = new StringBuilder();
+        for (int round = 0; round < 6; round++) {
+            automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME);
+            shell("pm clear " + launcher);
+            SystemClock.sleep(4000);
+            context.startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CONTACTS)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            SystemClock.sleep(2000);
+            automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_RECENTS);
+            SystemClock.sleep(6000);
+            Log.i(TAG, "First tips, round " + round + ": covered " + lockedCovered() + ", "
+                    + RecentsGuard.lastResult());
+            if (!lockedCovered()) {
+                missed.append(round).append(' ');
+                dump("first-tips-" + round);
+            }
+        }
+        assertEquals("rounds without a cover", "", missed.toString());
+    }
+
+    @Test
+    public void lockScreenComesUpOverALockedApp() throws Exception {
+        AppLockSettings.setPin(context, "2580");
+        automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME);
+        SystemClock.sleep(3000);
+        LockStateManager.getInstance().onScreenOff();
+        long start = SystemClock.uptimeMillis();
+        launch(LOCKED);
+        waitFor("lock screen", LockStateManager.getInstance()::isLockScreenVisible);
+        Log.i(TAG, "Lock screen after ms: " + (SystemClock.uptimeMillis() - start));
+        AppLockSettings.prefs(context).edit().remove("pin_record").commit();
     }
 
     /** Leaves the screen and its view tree in the log, to see how a launcher is built. */

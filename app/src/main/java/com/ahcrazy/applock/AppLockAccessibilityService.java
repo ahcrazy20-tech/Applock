@@ -26,6 +26,10 @@ public class AppLockAccessibilityService extends AccessibilityService {
     private static final int LAUNCHER_EVENTS =
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED | AccessibilityEvent.TYPE_VIEW_SCROLLED;
 
+    /** A clock or another widget that only shows new text never brings up the open-apps screen. */
+    private static final int TEXT_CHANGES = AccessibilityEvent.CONTENT_CHANGE_TYPE_TEXT
+            | AccessibilityEvent.CONTENT_CHANGE_TYPE_CONTENT_DESCRIPTION;
+
     private static volatile AppLockAccessibilityService instance;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -71,7 +75,9 @@ public class AppLockAccessibilityService extends AccessibilityService {
                 if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
                     handler.removeCallbacks(recheck);
                     LockStateManager.getInstance().onScreenOff();
+                    recents.setScreenOn(false);
                 } else {
+                    recents.setScreenOn(true);
                     scheduleSettle();
                 }
             }
@@ -81,6 +87,7 @@ public class AppLockAccessibilityService extends AccessibilityService {
         filter.addAction(Intent.ACTION_USER_PRESENT);
         ContextCompat.registerReceiver(this, screenReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED);
         instance = this;
+        AppLockService.wake();
     }
 
     @Override
@@ -97,7 +104,7 @@ public class AppLockAccessibilityService extends AccessibilityService {
         }
         if (event.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             if (recents.isLauncher(event.getPackageName().toString())) {
-                recents.trigger();
+                onLauncherChanged(event);
             }
             return;
         }
@@ -123,6 +130,14 @@ public class AppLockAccessibilityService extends AccessibilityService {
         enforceForeground();
         recents.onWindowInFront(className, classifier.launchers());
         watchLauncher(recents.isLauncher(packageName));
+    }
+
+    private void onLauncherChanged(AccessibilityEvent event) {
+        if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
+            recents.trigger();
+        } else if (event.getContentChangeTypes() == 0 || (event.getContentChangeTypes() & ~TEXT_CHANGES) != 0) {
+            recents.onContentChanged();
+        }
     }
 
     /** Listens to the frequent events only while the launcher is in front, to save battery. */
@@ -189,6 +204,7 @@ public class AppLockAccessibilityService extends AccessibilityService {
 
     private void cleanUp() {
         instance = null;
+        AppLockService.wake();
         handler.removeCallbacksAndMessages(null);
         watchingLauncher = false;
         if (recents != null) {

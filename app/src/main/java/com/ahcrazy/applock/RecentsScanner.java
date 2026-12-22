@@ -48,9 +48,11 @@ final class RecentsScanner {
     private final Rect screen;
     private final Map<String, String> lockedLabels;
     private final Result result = new Result();
+    private final boolean fresh;
     private int visited;
 
-    private RecentsScanner(Rect screen, Map<String, String> lockedLabels, boolean knownRecents) {
+    private RecentsScanner(Rect screen, Map<String, String> lockedLabels, boolean knownRecents, boolean fresh) {
+        this.fresh = fresh;
         this.screen = screen;
         this.lockedLabels = lockedLabels;
         result.recents = knownRecents;
@@ -62,7 +64,16 @@ final class RecentsScanner {
      */
     static Result scan(AccessibilityNodeInfo root, Rect screen, Map<String, String> lockedLabels,
                        boolean knownRecents) {
-        RecentsScanner scanner = new RecentsScanner(screen, lockedLabels, knownRecents);
+        return scan(root, screen, lockedLabels, knownRecents, false);
+    }
+
+    /**
+     * @param fresh asks the launcher about every view instead of using what Android remembers. That
+     *              memory can miss changes, but asking is slower.
+     */
+    static Result scan(AccessibilityNodeInfo root, Rect screen, Map<String, String> lockedLabels,
+                       boolean knownRecents, boolean fresh) {
+        RecentsScanner scanner = new RecentsScanner(screen, lockedLabels, knownRecents, fresh);
         scanner.visit(root, null, false, false);
         if (!scanner.result.recents) {
             // Home screen folders and widgets carry app names too.
@@ -74,7 +85,7 @@ final class RecentsScanner {
     /** @return true when this node or something inside it has text */
     private boolean visit(AccessibilityNodeInfo node, Card parentCard, boolean inContainer,
                           boolean parentIsContainer) {
-        if (node == null || ++visited > MAX_NODES) {
+        if (node == null || ++visited > MAX_NODES || (fresh && !node.refresh())) {
             return false;
         }
         boolean visible = node.isVisibleToUser();

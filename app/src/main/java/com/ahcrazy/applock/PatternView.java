@@ -28,6 +28,9 @@ public class PatternView extends View {
     private final Paint dotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint linePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final StringBuilder visited = new StringBuilder();
+    private final float density;
+    private final int activeColor;
+    private final int idleColor;
     private Listener listener;
     private float fingerX;
     private float fingerY;
@@ -35,10 +38,12 @@ public class PatternView extends View {
 
     public PatternView(Context context, @Nullable AttributeSet attrs) {
         super(context, attrs);
-        float density = getResources().getDisplayMetrics().density;
+        density = getResources().getDisplayMetrics().density;
+        activeColor = MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary);
+        idleColor = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurfaceVariant);
         linePaint.setStrokeWidth(6 * density);
         linePaint.setStrokeCap(Paint.Cap.ROUND);
-        linePaint.setColor(MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary));
+        linePaint.setColor(activeColor);
         setContentDescription(context.getString(R.string.pattern_desc));
     }
 
@@ -82,11 +87,14 @@ public class PatternView extends View {
             char last = visited.charAt(visited.length() - 1);
             canvas.drawLine(dotX(last), dotY(last), fingerX, fingerY, linePaint);
         }
-        float density = getResources().getDisplayMetrics().density;
         for (char digit = '1'; digit <= '9'; digit++) {
-            boolean on = visited.indexOf(String.valueOf(digit)) >= 0;
-            dotPaint.setColor(MaterialColors.getColor(this, on ? androidx.appcompat.R.attr.colorPrimary
-                    : com.google.android.material.R.attr.colorOnSurfaceVariant));
+            boolean on = isVisited(digit);
+            dotPaint.setColor(on ? activeColor : idleColor);
+            if (on) {
+                dotPaint.setAlpha(50);
+                canvas.drawCircle(dotX(digit), dotY(digit), 26 * density, dotPaint);
+                dotPaint.setAlpha(255);
+            }
             canvas.drawCircle(dotX(digit), dotY(digit), (on ? 13 : 8) * density, dotPaint);
         }
     }
@@ -124,6 +132,15 @@ public class PatternView extends View {
         }
         invalidate();
         return true;
+    }
+
+    private boolean isVisited(char digit) {
+        for (int i = 0; i < visited.length(); i++) {
+            if (visited.charAt(i) == digit) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void visitDotAt(float x, float y) {
