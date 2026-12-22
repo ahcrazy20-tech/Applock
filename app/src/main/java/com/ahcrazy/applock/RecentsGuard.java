@@ -47,7 +47,7 @@ final class RecentsGuard {
     private static final long CALM_LOOK_MS = 200L;
     /** A change after this much silence is new, not one more step of an animation. */
     private static final long QUIET_MS = 1_000L;
-    /** An open menu or a tip of the launcher hides the cards from a normal search of the window, but not from this one. */
+    /** An open menu or a tip hides the cards from a normal search of the window, but not from this one. */
     private static final String CONTAINER_ID = ":id/overview_panel";
     private static final long UNREADABLE_MS = 400L;
 
@@ -316,13 +316,14 @@ final class RecentsGuard {
                 launcherVisible = true;
                 RecentsScanner.Result result =
                         RecentsScanner.scan(root, screen(), names, isRecentsClass());
-                if (result.readable && result.recents) {
+                if (result.recents && !result.locked.isEmpty()) {
                     return result;
                 }
                 for (AccessibilityNodeInfo container : root.findAccessibilityNodeInfosByViewId(
                         root.getPackageName() + CONTAINER_ID)) {
-                    RecentsScanner.Result inside = RecentsScanner.scan(container, screen(), names, false);
-                    if (inside.recents && (inside.readable || !result.recents)) {
+                    RecentsScanner.Result inside =
+                            RecentsScanner.scan(container, screen(), names, false, true);
+                    if (inside.recents) {
                         return inside;
                     }
                 }
