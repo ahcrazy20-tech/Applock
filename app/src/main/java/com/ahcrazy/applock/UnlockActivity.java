@@ -68,6 +68,12 @@ public class UnlockActivity extends AppCompatActivity {
                 WindowManager.LayoutParams.FLAG_SECURE
         );
         setContentView(R.layout.activity_unlock);
+        if (android.os.Build.VERSION.SDK_INT >= 34) {
+            overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, 0, 0);
+            overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0);
+        } else {
+            overridePendingTransition(0, 0);
+        }
 
         lockedAppIcon = findViewById(R.id.lockedAppIcon);
         lockedAppName = findViewById(R.id.lockedAppName);

@@ -43,4 +43,18 @@
     <string name="update_failed_fmt">Update check failed: %1$s</string>
     <string name="update_no_apk">Latest release does not include an APK asset yet.</string>
     <string name="update_no_releases">No GitHub releases published yet.</string>
+    <string name="accessibility_service_description">Detects app switches immediately with zero polling so locked apps are protected instantly with minimal battery use.</string>
+    <string name="device_admin_description">Prevents unauthorized uninstallation of AppLock while protection is active.</string>
+    <string name="device_admin_enabled">Anti-uninstall protection enabled</string>
+    <string name="device_admin_disabled">Anti-uninstall protection disabled</string>
+    <string name="device_admin_disable_warning">Disabling Device Admin allows AppLock to be uninstalled.</string>
+    <string name="btn_enable_accessibility">Instant Lock (Battery Saver Mode)</string>
+    <string name="btn_enable_accessibility_active">Instant Lock Active (Zero Polling)</string>
+    <string name="btn_device_admin">Anti-Uninstall Protection</string>
+    <string name="btn_device_admin_active">Anti-Uninstall Active</string>
+    <string name="btn_battery_unrestricted">Keep Alive (Battery Exemption)</string>
+    <string name="notification_title">AppLock is protecting your apps</string>
+    <string name="notification_text_instant">Instant battery-saver mode active</string>
+    <string name="notification_text_standard">Monitoring locked apps</string>
+    <string name="device_admin_explanation">Enable Device Admin so AppLock cannot be uninstalled without your approval.</string>
 </resources>

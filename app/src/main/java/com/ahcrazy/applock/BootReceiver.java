@@ -6,30 +6,34 @@ import android.content.Intent;
 import android.os.Build;
 
 /**
- * Restarts AppLockService automatically upon device boot completed if protection is enabled.
+ * Restarts AppLockService automatically upon device boot, quick boot, direct boot unlock, or
+ * in-place app update ({@code ACTION_MY_PACKAGE_REPLACED}) if protection is enabled.
  */
 public class BootReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
-        if (intent != null && (Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())
-                || "android.intent.action.QUICKBOOT_POWERON".equals(intent.getAction()))) {
-            try {
-                if (AppLockSettings.isProtectionEnabled(context)) {
-                    Intent serviceIntent = new Intent(context, AppLockService.class);
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        try {
-                            context.startForegroundService(serviceIntent);
-                        } catch (Exception ignored) {
-                        }
-                    } else {
-                        try {
-                            context.startService(serviceIntent);
-                        } catch (Exception ignored) {
-                        }
-                    }
+        if (intent == null || intent.getAction() == null) {
+            return;
+        }
+        String action = intent.getAction();
+        boolean shouldRestart = Intent.ACTION_BOOT_COMPLETED.equals(action)
+                || Intent.ACTION_LOCKED_BOOT_COMPLETED.equals(action)
+                || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)
+                || "android.intent.action.QUICKBOOT_POWERON".equals(action);
+
+        if (!shouldRestart) {
+            return;
+        }
+        try {
+            if (AppLockSettings.isProtectionEnabled(context)) {
+                Intent serviceIntent = new Intent(context, AppLockService.class);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.startForegroundService(serviceIntent);
+                } else {
+                    context.startService(serviceIntent);
                 }
-            } catch (Exception ignored) {
             }
+        } catch (Exception ignored) {
         }
     }
 }
