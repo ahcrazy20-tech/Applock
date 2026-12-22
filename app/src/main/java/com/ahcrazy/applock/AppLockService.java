@@ -32,6 +32,7 @@ public class AppLockService extends Service {
     /** Behind the phone's own lock screen; unlocking the phone wakes the loop at once. */
     private static final long KEYGUARD_MS = 2_000L;
     private static final long HEALTH_CHECK_MS = 60_000L;
+    private static final long FIRST_HEALTH_CHECK_MS = 10_000L;
 
     private static volatile AppLockService instance;
 
@@ -71,6 +72,8 @@ public class AppLockService extends Service {
         workerThread.start();
         worker = new Handler(workerThread.getLooper());
         rules = new LockRules.Watcher(this, AppLockService::wake);
+        // After a restart Android needs a moment to connect the accessibility engine again.
+        nextHealthCheckMs = android.os.SystemClock.elapsedRealtime() + FIRST_HEALTH_CHECK_MS;
         instance = this;
 
         screenReceiver = new BroadcastReceiver() {
