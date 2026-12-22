@@ -10,9 +10,11 @@ final class AdminSession {
 
     /** Time allowed between entering the PIN and the first protected screen appearing. */
     static final long START_WINDOW_MS = 10_000L;
+    private static final long PICKER_MS = 2 * 60 * 1000L;
 
     private static boolean granted;
     private static long grantedAtMs;
+    private static long keepUntilMs;
     private static int visibleScreens;
 
     private AdminSession() {
@@ -32,11 +34,18 @@ final class AdminSession {
     }
 
     static synchronized boolean isActive(long nowMs) {
-        return granted && (visibleScreens > 0 || nowMs - grantedAtMs < START_WINDOW_MS);
+        return granted && (visibleScreens > 0 || nowMs - grantedAtMs < START_WINDOW_MS
+                || nowMs < keepUntilMs);
+    }
+
+    /** Survives a trip to Android's file picker, for at most {@link #PICKER_MS}. */
+    static synchronized void keepForPicker() {
+        keepUntilMs = SystemClock.elapsedRealtime() + PICKER_MS;
     }
 
     static synchronized void onScreenStarted() {
         visibleScreens++;
+        keepUntilMs = 0L;
     }
 
     static synchronized void onScreenStopped(boolean recreating) {
@@ -44,7 +53,7 @@ final class AdminSession {
         if (visibleScreens == 0) {
             if (recreating) {
                 grantedAtMs = SystemClock.elapsedRealtime();
-            } else {
+            } else if (SystemClock.elapsedRealtime() >= keepUntilMs) {
                 granted = false;
             }
         }
@@ -52,6 +61,7 @@ final class AdminSession {
 
     static synchronized void end() {
         granted = false;
+        keepUntilMs = 0L;
         visibleScreens = 0;
     }
 }

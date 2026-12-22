@@ -133,6 +133,31 @@
 
             <TextView
                 style="@style/Widget.Applock.Section"
+                android:text="@string/section_help" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/autoUpdateSwitch"
+                style="@style/Widget.Applock.Switch"
+                android:text="@string/settings_auto_update" />
+
+            <TextView
+                style="@style/Widget.Applock.Hint"
+                android:text="@string/settings_auto_update_desc" />
+
+            <include
+                android:id="@+id/backupRow"
+                layout="@layout/item_setting" />
+
+            <include
+                android:id="@+id/restoreRow"
+                layout="@layout/item_setting" />
+
+            <include
+                android:id="@+id/reportRow"
+                layout="@layout/item_setting" />
+
+            <TextView
+                style="@style/Widget.Applock.Section"
                 android:text="@string/section_credentials" />
 
             <Button

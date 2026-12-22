@@ -15,6 +15,7 @@ public class HealthReceiver extends BroadcastReceiver {
         if (!AppLockSettings.isProtectionEnabled(context)) {
             return;
         }
+        AppUpdater.checkInBackground(context, goAsync()::finish);
         if (!AppLockService.isRunning() && ProtectionController.startIfEnabled(context)) {
             return; // The service checks everything else once it runs.
         }

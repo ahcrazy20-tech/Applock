@@ -1,17 +1,23 @@
 package com.ahcrazy.applock;
 
 import android.app.Activity;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
+import android.util.Log;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
+import androidx.core.app.NotificationCompat;
 import androidx.core.content.FileProvider;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -27,6 +33,10 @@ import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -36,6 +46,8 @@ import java.util.concurrent.Executors;
  */
 public final class AppUpdater {
 
+    private static final String TAG = "AppUpdater";
+    private static final long CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000L;
     private static final String LATEST_RELEASE_API =
             "https://api.github.com/repos/ahcrazy20-tech/Applock/releases/latest";
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
@@ -111,50 +123,50 @@ public final class AppUpdater {
         }
     }
 
+    /** Null when nothing has been released yet. */
+    private static ReleaseInfo fetchLatest(String currentVersion) throws Exception {
+        HttpURLConnection conn = (HttpURLConnection) new URL(LATEST_RELEASE_API).openConnection();
+        try {
+            conn.setConnectTimeout(10_000);
+            conn.setReadTimeout(10_000);
+            conn.setRequestProperty("Accept", "application/vnd.github+json");
+            conn.setRequestProperty("User-Agent", "AppLock-Android/" + currentVersion);
+            int code = conn.getResponseCode();
+            if (code == HttpURLConnection.HTTP_NOT_FOUND) {
+                return null;
+            }
+            if (code != HttpURLConnection.HTTP_OK) {
+                throw new IllegalStateException("HTTP " + code);
+            }
+            StringBuilder body = new StringBuilder();
+            try (BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    body.append(line);
+                }
+            }
+            JSONObject json = new JSONObject(body.toString());
+            return new ReleaseInfo(json.optString("tag_name", ""), json.optString("body", ""),
+                    extractApkUrl(json.optJSONArray("assets")));
+        } finally {
+            conn.disconnect();
+        }
+    }
+
     public static void checkForUpdates(Activity activity) {
         Toast.makeText(activity, R.string.update_checking, Toast.LENGTH_SHORT).show();
         final String currentVersion = getCurrentVersionName(activity);
-
         EXECUTOR.execute(() -> {
-            HttpURLConnection conn = null;
             try {
-                URL url = new URL(LATEST_RELEASE_API);
-                conn = (HttpURLConnection) url.openConnection();
-                conn.setRequestMethod("GET");
-                conn.setConnectTimeout(10_000);
-                conn.setReadTimeout(10_000);
-                conn.setRequestProperty("Accept", "application/vnd.github+json");
-                conn.setRequestProperty("User-Agent", "AppLock-Android/" + currentVersion);
-
-                int code = conn.getResponseCode();
-                if (code == HttpURLConnection.HTTP_NOT_FOUND) {
-                    post(() -> {
-                        if (!activity.isFinishing()) {
-                            Toast.makeText(activity, R.string.update_no_releases, Toast.LENGTH_LONG).show();
-                        }
-                    });
-                    return;
-                }
-                if (code != HttpURLConnection.HTTP_OK) {
-                    throw new IllegalStateException("HTTP " + code);
-                }
-
-                StringBuilder body = new StringBuilder();
-                try (BufferedReader reader = new BufferedReader(
-                        new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
-                    String line;
-                    while ((line = reader.readLine()) != null) {
-                        body.append(line);
+                ReleaseInfo release = fetchLatest(currentVersion);
+                post(() -> {
+                    if (release != null) {
+                        onReleaseChecked(activity, release, currentVersion);
+                    } else if (!activity.isFinishing()) {
+                        Toast.makeText(activity, R.string.update_no_releases, Toast.LENGTH_LONG).show();
                     }
-                }
-
-                JSONObject json = new JSONObject(body.toString());
-                String tagName = json.optString("tag_name", "");
-                String notes = json.optString("body", "");
-                String apkUrl = extractApkUrl(json.optJSONArray("assets"));
-
-                ReleaseInfo release = new ReleaseInfo(tagName, notes, apkUrl);
-                post(() -> onReleaseChecked(activity, release, currentVersion));
+                });
             } catch (Exception e) {
                 final String msg = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
                 post(() -> {
@@ -164,12 +176,81 @@ public final class AppUpdater {
                                 Toast.LENGTH_LONG).show();
                     }
                 });
-            } finally {
-                if (conn != null) {
-                    conn.disconnect();
-                }
             }
         });
+    }
+
+    static boolean isCheckDue(long nowMs, long lastCheckMs) {
+        // A clock that was set back must not stop the checks.
+        return nowMs - lastCheckMs >= CHECK_INTERVAL_MS || nowMs < lastCheckMs;
+    }
+
+    /** Once a day: tells the owner about a new version. Downloads nothing. Always runs {@code done}. */
+    static void checkInBackground(Context context, Runnable done) {
+        Context app = context.getApplicationContext();
+        long now = System.currentTimeMillis();
+        if (!AppLockSettings.isAutoUpdateCheckEnabled(app)
+                || !isCheckDue(now, AppLockSettings.getLastUpdateCheckMs(app))) {
+            done.run();
+            return;
+        }
+        EXECUTOR.execute(() -> {
+            try {
+                String currentVersion = getCurrentVersionName(app);
+                ReleaseInfo release = fetchLatest(currentVersion);
+                AppLockSettings.setLastUpdateCheckMs(app, now);
+                if (release != null && release.apkDownloadUrl != null
+                        && isNewerVersion(release.tagName, currentVersion)) {
+                    notifyUpdate(app, release.tagName);
+                }
+            } catch (Exception e) {
+                Log.i(TAG, "Background update check failed; trying again later", e);
+            } finally {
+                done.run();
+            }
+        });
+    }
+
+    private static void notifyUpdate(Context context, String version) {
+        PendingIntent open = PendingIntent.getActivity(context, 2,
+                new Intent(context, MainActivity.class).putExtra(MainActivity.EXTRA_CHECK_UPDATES, true)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        context.getSystemService(NotificationManager.class).notify(Notifications.ID_UPDATE,
+                new NotificationCompat.Builder(context, Notifications.updateChannel(context))
+                        .setSmallIcon(R.drawable.ic_lock)
+                        .setContentTitle(context.getString(R.string.update_available_title, version))
+                        .setContentText(context.getString(R.string.update_tap))
+                        .setContentIntent(open)
+                        .setAutoCancel(true)
+                        .setOnlyAlertOnce(true)
+                        .build());
+    }
+
+    /**
+     * Why Android would refuse {@code apk}, as a message to show, or 0. Android checks the signature
+     * itself; this only replaces its vague error with a clear one.
+     */
+    @SuppressWarnings("deprecation") // GET_SIGNATURES is the only choice before API 28.
+    private static int findInstallProblem(Context context, File apk) throws PackageManager.NameNotFoundException {
+        PackageManager packages = context.getPackageManager();
+        int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
+        PackageInfo update = packages.getPackageArchiveInfo(apk.getPath(), flags);
+        if (update == null || !context.getPackageName().equals(update.packageName)) {
+            return R.string.update_damaged;
+        }
+        Set<Signature> theirs = signers(update);
+        Set<Signature> ours = signers(packages.getPackageInfo(context.getPackageName(), flags));
+        return !theirs.isEmpty() && !ours.isEmpty() && !theirs.equals(ours)
+                ? R.string.update_other_key : 0;
+    }
+
+    @SuppressWarnings("deprecation")
+    private static Set<Signature> signers(PackageInfo info) {
+        Signature[] signatures = Build.VERSION.SDK_INT < Build.VERSION_CODES.P ? info.signatures
+                : info.signingInfo == null ? null : info.signingInfo.getApkContentsSigners();
+        return signatures == null ? Collections.emptySet() : new HashSet<>(Arrays.asList(signatures));
     }
 
     private static String extractApkUrl(JSONArray assets) {
@@ -283,11 +364,20 @@ public final class AppUpdater {
                     out.flush();
                 }
 
+                int problem = findInstallProblem(activity, apkFile);
                 post(() -> {
                     if (progressDialog.isShowing()) {
                         progressDialog.dismiss();
                     }
-                    launchInstaller(activity, apkFile);
+                    if (problem == 0) {
+                        launchInstaller(activity, apkFile);
+                    } else if (!activity.isFinishing()) {
+                        new MaterialAlertDialogBuilder(activity)
+                                .setTitle(R.string.check_updates)
+                                .setMessage(problem)
+                                .setPositiveButton(R.string.done, null)
+                                .show();
+                    }
                 });
             } catch (Exception e) {
                 final String msg = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();

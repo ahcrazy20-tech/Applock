@@ -112,7 +112,7 @@ public final class PinGate {
         });
     }
 
-    private static View padded(View input) {
+    static View padded(View input) {
         FrameLayout frame = new FrameLayout(input.getContext());
         int side = Math.round(20 * input.getResources().getDisplayMetrics().density);
         frame.setPadding(side, side / 2, side, 0);

@@ -10,22 +10,28 @@ import android.content.pm.PackageInfo;
 import android.content.IntentFilter;
 import android.content.ComponentName;
 import android.net.Uri;
+import android.os.SystemClock;
 
 import androidx.test.core.app.ApplicationProvider;
 
+import org.json.JSONException;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 
+import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
 import java.util.List;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 @RunWith(RobolectricTestRunner.class)
@@ -151,5 +157,79 @@ public class FeaturesTest {
                 .putExtra(NewAppReceiver.EXTRA_PACKAGE, CHAT));
         assertTrue(AppLockSettings.getLockedApps(context).contains(CHAT));
         assertNull(Shadows.shadowOf(manager).getNotification(CHAT, Notifications.ID_NEW_APP));
+    }
+
+    @Test
+    public void backupRestoresSettingsButNoCredentials() throws Exception {
+        AppLockSettings.setPin(context, "2580");
+        AppLockSettings.setAppLocked(context, CHAT, true);
+        AppLockSettings.setRelockTimeoutMs(context, AppLockSettings.RELOCK_5_MINUTES);
+        AppLockSettings.setRelockForApp(context, CHAT, AppLockSettings.RELOCK_1_MINUTE);
+        AppLockSettings.setSchedule(context, new LockSchedule(true, 60, 120));
+        AppLockSettings.setShuffledKeypadEnabled(context, true);
+        byte[] file = SettingsBackup.create(context, "secret-1");
+        assertFalse(new String(file, StandardCharsets.UTF_8).contains(CHAT));
+        assertFalse(AppLockSettings.exportSettings(context).toString().contains("pin_record"));
+
+        context.deleteSharedPreferences(AppLockSettings.PREF_NAME);
+        AppLockSettings.resetForTests();
+        assertTrue(AppLockSettings.getLockedApps(context).isEmpty());
+        assertThrows(GeneralSecurityException.class,
+                () -> SettingsBackup.restore(context, file, "secret-2"));
+        assertTrue("a wrong password changes nothing", AppLockSettings.getLockedApps(context).isEmpty());
+        assertThrows(JSONException.class,
+                () -> SettingsBackup.restore(context, new byte[]{1, 2}, "secret-1"));
+
+        SettingsBackup.restore(context, file, "secret-1");
+        assertFalse(AppLockSettings.hasPin(context));
+        assertTrue(AppLockSettings.getLockedApps(context).contains(CHAT));
+        assertEquals(AppLockSettings.RELOCK_5_MINUTES, AppLockSettings.getRelockTimeoutMs(context));
+        assertEquals(Long.valueOf(AppLockSettings.RELOCK_1_MINUTE),
+                AppLockSettings.getRelockByApp(context).get(CHAT));
+        assertTrue(AppLockSettings.getSchedule(context).enabled);
+        assertEquals(60, AppLockSettings.getSchedule(context).startMinute);
+        assertTrue(AppLockSettings.isShuffledKeypadEnabled(context));
+    }
+
+    @Test
+    public void theFilePickerDoesNotEndTheAdminSession() {
+        AdminSession.end();
+        AdminSession.grant();
+        AdminSession.onScreenStarted();
+        AdminSession.keepForPicker();
+        AdminSession.onScreenStopped(false);
+        assertTrue(AdminSession.isActive());
+        AdminSession.onScreenStarted();
+        AdminSession.onScreenStopped(false);
+        assertFalse("only the picker is an exception", AdminSession.isActive());
+    }
+
+    @Test
+    public void theTileRelocksOpenedApps() {
+        long now = SystemClock.elapsedRealtime();
+        LockStateManager state = LockStateManager.getInstance();
+        state.markAuthenticated(CHAT, now);
+        assertEquals(LockStateManager.LockState.UNLOCKED,
+                state.getState(CHAT, now, AppLockSettings.RELOCK_5_MINUTES));
+        Robolectric.setupService(LockNowTile.class).onClick();
+        assertEquals(LockStateManager.LockState.LOCKED,
+                state.getState(CHAT, now, AppLockSettings.RELOCK_5_MINUTES));
+    }
+
+    @Test
+    public void updatesAreCheckedOnceADay() {
+        long day = 24 * 60 * 60 * 1000L;
+        assertTrue(AppUpdater.isCheckDue(day * 10, 0L));
+        assertFalse(AppUpdater.isCheckDue(day * 10, day * 10 - 1000L));
+        assertTrue(AppUpdater.isCheckDue(day * 10, day * 9));
+        assertTrue("the clock was set back", AppUpdater.isCheckDue(day * 10, day * 20));
+    }
+
+    @Test
+    public void statusReportNamesNoApps() {
+        AppLockSettings.setAppLocked(context, CHAT, true);
+        String report = StatusReport.create(context);
+        assertTrue(report.contains("Locked apps: 1"));
+        assertFalse(report.contains(CHAT));
     }
 }
