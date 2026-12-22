@@ -27,12 +27,15 @@ final class CoverStyle {
         this.tint = tint;
     }
 
-    /** @return null when the app is no longer installed */
+    /** @return null when the app is no longer installed or has no icon */
     static CoverStyle load(Context context, String packageName) {
         Drawable drawable;
         try {
             drawable = context.getPackageManager().getApplicationIcon(packageName);
         } catch (PackageManager.NameNotFoundException e) {
+            return null;
+        }
+        if (drawable == null) {
             return null;
         }
         int size = Math.round(72 * context.getResources().getDisplayMetrics().density);

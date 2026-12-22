@@ -88,8 +88,12 @@ public class ScreensTest {
     private void save(View view, String name) throws Exception {
         Bitmap bitmap = Bitmap.createBitmap(view.getWidth(), view.getHeight(), Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
-        canvas.drawColor(Color.GRAY);
-        view.draw(canvas);
+        // List rows start their entrance with the first frame.
+        for (int i = 0; i < 10; i++) {
+            canvas.drawColor(Color.GRAY);
+            view.draw(canvas);
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100));
+        }
         File directory = new File("build/screens");
         assertFalse(!directory.isDirectory() && !directory.mkdirs());
         try (FileOutputStream out = new FileOutputStream(new File(directory, name + "-" + variant + ".jpg"))) {
