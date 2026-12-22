@@ -36,7 +36,6 @@ public class RecentsCoverTest {
 
     private static final String TAG = "RecentsCoverTest";
     private static final String LOCKED = "com.android.settings";
-    private static final String OPEN = "com.google.android.contacts";
 
     private Context context;
     private UiAutomation automation;
@@ -58,7 +57,9 @@ public class RecentsCoverTest {
         LockStateManager.getInstance().markAuthenticated(LOCKED, SystemClock.elapsedRealtime());
         launch(LOCKED);
         SystemClock.sleep(4000);
-        launch(OPEN);
+        // Any other app will do; this one is on every emulator image.
+        context.startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CONTACTS)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         SystemClock.sleep(4000);
     }
 
