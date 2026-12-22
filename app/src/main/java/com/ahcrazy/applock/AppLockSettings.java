@@ -36,7 +36,7 @@ public final class AppLockSettings {
 
     private static final String TAG = "AppLockSettings";
 
-    private static final String PREF_NAME = "applock_settings_v3";
+    static final String PREF_NAME = "applock_settings_v3";
     private static final String SECURITY_PREF_NAME = "applock_security_v3";
     private static final String KEY_MIGRATED = "_migrated_to_v3";
     /** The encrypted file of v2.x exists but could not be opened; its PIN is not lost silently. */

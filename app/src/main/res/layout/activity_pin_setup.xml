@@ -43,6 +43,7 @@
 
                 <EditText
                     android:id="@+id/newPinInput"
+                    android:textAlignment="viewStart"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:hint="@string/settings_pin_hint"
@@ -53,6 +54,7 @@
 
                 <EditText
                     android:id="@+id/confirmPinInput"
+                    android:textAlignment="viewStart"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:hint="@string/pin_confirm_hint"

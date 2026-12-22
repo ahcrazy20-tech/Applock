@@ -53,6 +53,8 @@
         <item name="android:layout_width">76dp</item>
         <item name="android:layout_height">68dp</item>
         <item name="android:layout_margin">6dp</item>
+        <!-- GridLayout would align the text baselines and shift keys with smaller text. -->
+        <item name="android:layout_gravity">top</item>
         <item name="android:insetTop">0dp</item>
         <item name="android:insetBottom">0dp</item>
         <item name="android:padding">0dp</item>
