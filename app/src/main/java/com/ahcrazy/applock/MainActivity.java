@@ -28,6 +28,7 @@ public class MainActivity extends AppCompatActivity {
         Button btnSelectApps = findViewById(R.id.btnSelectApps);
         Button btnToggleService = findViewById(R.id.btnToggleService);
         Button btnSettings = findViewById(R.id.btnSettings);
+        Button btnCheckUpdates = findViewById(R.id.btnCheckUpdates);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                 && ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS)
@@ -45,6 +46,8 @@ public class MainActivity extends AppCompatActivity {
         }));
 
         btnSettings.setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
+
+        btnCheckUpdates.setOnClickListener(v -> AppUpdater.checkForUpdates(this));
 
         btnToggleService.setOnClickListener(v -> PinGate.require(this, () -> {
             if (!hasUsageStatsPermission()) {

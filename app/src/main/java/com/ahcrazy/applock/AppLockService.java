@@ -47,7 +47,7 @@ public class AppLockService extends Service {
             @Override
             public void onReceive(Context context, Intent intent) {
                 if (intent != null && Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
-                    unlockedPackage = null;
+                    LockStateManager.getInstance().onScreenOff();
                     lastPackage = "";
                     lastKnownForeground = null;
                 }
@@ -65,31 +65,32 @@ public class AppLockService extends Service {
             public void run() {
                 if (!isRunning) return;
                 if (!AppLockSettings.isProtectionEnabled(AppLockService.this)) {
-                    // Master switch off in the settings screen: keep the service alive but stop
-                    // showing the lock screen.
                     handler.postDelayed(this, POLL_INTERVAL_MS);
                     return;
                 }
                 String currentApp = getForegroundApp();
-                android.content.SharedPreferences prefs = getSharedPreferences(AppSelectionActivity.PREF_NAME, Context.MODE_PRIVATE);
-                java.util.Set<String> lockedApps = prefs.getStringSet(AppSelectionActivity.KEY_LOCKED_APPS, new java.util.HashSet<>());
-                if (AppLockPolicy.shouldClearUnlock(currentApp, getPackageName(), unlockedPackage)) {
-                    unlockedPackage = null;
-                }
-                if (AppLockPolicy.shouldLock(lockedApps, currentApp, getPackageName(), unlockedPackage)) {
+                java.util.Set<String> lockedApps = AppLockSettings.getLockedApps(AppLockService.this);
+                boolean antiTamper = AppLockSettings.isAntiTamperEnabled(AppLockService.this);
+                long relockTimeoutMs = AppLockSettings.getRelockTimeoutMs(AppLockService.this);
+                long nowElapsedMs = android.os.SystemClock.elapsedRealtime();
+
+                LockStateManager stateManager = LockStateManager.getInstance();
+                if (stateManager.shouldPromptLock(lockedApps, currentApp, getPackageName(),
+                        antiTamper, nowElapsedMs, relockTimeoutMs)) {
                     if (AppLockPolicy.isNewForeground(currentApp, lastPackage)) {
                         lastPackage = currentApp;
-                        unlockedPackage = currentApp;
+                        stateManager.markPendingAuth(currentApp);
                         Intent unlockIntent = new Intent(AppLockService.this, UnlockActivity.class);
                         unlockIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-                        unlockIntent.putExtra("locked_package", currentApp);
+                        unlockIntent.putExtra(UnlockActivity.EXTRA_LOCKED_PACKAGE, currentApp);
                         try {
                             startActivity(unlockIntent);
                         } catch (Exception e) {
+                            stateManager.cancelAuthentication(currentApp);
                             e.printStackTrace();
                         }
                     }
-                } else {
+                } else if (currentApp != null && !currentApp.equals(getPackageName())) {
                     lastPackage = currentApp;
                 }
                 handler.postDelayed(this, POLL_INTERVAL_MS);
@@ -97,13 +98,6 @@ public class AppLockService extends Service {
         };
         handler.post(monitorRunnable);
     }
-
-    /**
-     * Package the user already authenticated for. It stays unlocked until the foreground moves to a
-     * different app, otherwise the monitor would re-lock the app right after UnlockActivity opened
-     * it (the "unlock -> lock screen again" loop).
-     */
-    private String unlockedPackage = null;
 
     private String getForegroundApp() {
         UsageStatsManager usageStatsManager = (UsageStatsManager) getSystemService(Context.USAGE_STATS_SERVICE);

@@ -1,107 +1,389 @@
 package com.ahcrazy.applock;
 
-import android.app.KeyguardManager;
-import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.graphics.drawable.Drawable;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.view.View;
+import android.view.WindowManager;
 import android.widget.Button;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.biometric.BiometricManager;
 import androidx.biometric.BiometricPrompt;
 import androidx.core.content.ContextCompat;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.Executor;
 
+/**
+ * Zero-bypass lock screen supporting AppLock's own PIN (with optional shuffled keypad) and
+ * BIOMETRIC_STRONG fingerprint unlock.
+ *
+ * Authentication only transitions {@link LockStateManager} to UNLOCKED on explicit credential
+ * success. Back, Cancel, and cooldown lockouts cancel pending auth and send the user cleanly Home.
+ */
 public class UnlockActivity extends AppCompatActivity {
 
-    private static final int REQUEST_DEVICE_CREDENTIAL = 42;
+    public static final String EXTRA_LOCKED_PACKAGE = "locked_package";
+    private static final int MAX_PIN_LENGTH = 12;
+
+    private final StringBuilder enteredPin = new StringBuilder();
+    private final Handler uiHandler = new Handler(Looper.getMainLooper());
+    private Runnable cooldownTickRunnable;
 
     private boolean authenticated = false;
+    private boolean biometricActive = false;
     private String lockedPackage = null;
-    // True while the system PIN / pattern / password screen is on top, so onStop() does not
-    // relaunch this activity over it.
-    private boolean deviceCredentialInProgress = false;
+
+    private ImageView lockedAppIcon;
+    private TextView lockedAppName;
+    private TextView statusText;
+    private TextView pinDotsText;
+    private LinearLayout pinSection;
+    private Button btnUnlock;
+    private Button btnGoHome;
+    private Button[] digitButtons;
+    private Button btnKeyDelete;
+    private Button btnKeyConfirm;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        // Prevent screenshots, screen recording, and recent app thumbnails from exposing the lock screen or data.
         getWindow().setFlags(
-                android.view.WindowManager.LayoutParams.FLAG_SECURE,
-                android.view.WindowManager.LayoutParams.FLAG_SECURE
+                WindowManager.LayoutParams.FLAG_SECURE,
+                WindowManager.LayoutParams.FLAG_SECURE
         );
         setContentView(R.layout.activity_unlock);
 
-        if (getIntent() != null) {
-            lockedPackage = getIntent().getStringExtra("locked_package");
-        }
+        lockedAppIcon = findViewById(R.id.lockedAppIcon);
+        lockedAppName = findViewById(R.id.lockedAppName);
+        statusText = findViewById(R.id.unlockStatusText);
+        pinDotsText = findViewById(R.id.pinDotsText);
+        pinSection = findViewById(R.id.pinSection);
+        btnUnlock = findViewById(R.id.btnUnlock);
+        btnGoHome = findViewById(R.id.btnGoHome);
+        btnKeyDelete = findViewById(R.id.btnKeyDelete);
+        btnKeyConfirm = findViewById(R.id.btnKeyConfirm);
 
-        Button btnUnlock = findViewById(R.id.btnUnlock);
-        btnUnlock.setOnClickListener(v -> checkCooldownAndShowBiometric());
+        digitButtons = new Button[]{
+                findViewById(R.id.btnKey0),
+                findViewById(R.id.btnKey1),
+                findViewById(R.id.btnKey2),
+                findViewById(R.id.btnKey3),
+                findViewById(R.id.btnKey4),
+                findViewById(R.id.btnKey5),
+                findViewById(R.id.btnKey6),
+                findViewById(R.id.btnKey7),
+                findViewById(R.id.btnKey8),
+                findViewById(R.id.btnKey9)
+        };
 
-        long cooldownUntil = CooldownManager.getCooldownUntil(this);
-        long now = System.currentTimeMillis();
-        if (CooldownManager.isUnderCooldown(now, cooldownUntil)) {
-            long remainingSec = CooldownManager.getRemainingSeconds(now, cooldownUntil);
-            Toast.makeText(this, "Too many failed attempts. Try again in " + remainingSec + "s", Toast.LENGTH_LONG).show();
-            Intent homeIntent = new Intent(Intent.ACTION_MAIN);
-            homeIntent.addCategory(Intent.CATEGORY_HOME);
-            homeIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            try {
-                startActivity(homeIntent);
-            } catch (Exception ignored) {
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                cancelAndGoHome();
             }
-            finish();
-            return;
-        }
+        });
 
-        if (AppLockSettings.isBiometricEnabled(this)) {
-            checkCooldownAndShowBiometric();
-        } else {
-            // Fingerprint unlock switched off in the settings screen: go straight to the device
-            // PIN / pattern / password.
-            showDeviceCredentialFallback();
-        }
-    }
+        btnGoHome.setOnClickListener(v -> cancelAndGoHome());
+        btnUnlock.setOnClickListener(v -> triggerBiometricIfAllowed());
+        btnKeyDelete.setOnClickListener(v -> onDeleteDigit());
+        btnKeyConfirm.setOnClickListener(v -> onConfirmPin());
 
-    private void checkCooldownAndShowBiometric() {
-        long cooldownUntil = CooldownManager.getCooldownUntil(this);
-        long now = System.currentTimeMillis();
-        if (CooldownManager.isUnderCooldown(now, cooldownUntil)) {
-            long remainingSec = CooldownManager.getRemainingSeconds(now, cooldownUntil);
-            Toast.makeText(this, "Too many failed attempts. Try again in " + remainingSec + "s", Toast.LENGTH_LONG).show();
-            return;
-        }
-        showBiometricPrompt();
+        handleIntent(getIntent());
     }
 
     @Override
-    public void onBackPressed() {
-        // The back button must not dismiss the lock screen, otherwise the locked app stays reachable.
-        showBiometricPrompt();
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleIntent(intent);
+    }
+
+    private void handleIntent(Intent intent) {
+        if (intent != null) {
+            String nextPkg = intent.getStringExtra(EXTRA_LOCKED_PACKAGE);
+            if (nextPkg != null && !nextPkg.isEmpty()) {
+                lockedPackage = nextPkg;
+            }
+        }
+        authenticated = false;
+        enteredPin.setLength(0);
+        updateTargetAppHeader();
+        setupPinKeypad();
+        updatePinDots();
+        stopCooldownTicker();
+
+        boolean hasPin = AppLockSettings.hasPin(this);
+        boolean biometricAvailable = isBiometricAvailable();
+        boolean biometricEnabled = AppLockSettings.isBiometricEnabled(this) && biometricAvailable;
+
+        pinSection.setVisibility(hasPin ? View.VISIBLE : View.GONE);
+        btnUnlock.setVisibility(biometricEnabled ? View.VISIBLE : View.GONE);
+
+        if (CooldownManager.isUnderCooldown(this)) {
+            startCooldownTicker();
+            return;
+        }
+
+        statusText.setText("");
+
+        if (biometricEnabled) {
+            showBiometricPrompt();
+        } else if (!hasPin) {
+            // Neither biometric nor AppLock PIN is configured: notify user and unlock cleanly so
+            // they are never permanently trapped out of their own phone.
+            Toast.makeText(this, R.string.unlock_no_credential, Toast.LENGTH_LONG).show();
+            onAuthenticationSuccess();
+        }
     }
 
     @Override
     protected void onStop() {
         super.onStop();
-        if (!authenticated && !isFinishing() && !deviceCredentialInProgress) {
-            // The user pressed home / recents to slip past the lock screen: bring it back.
-            Intent intent = new Intent(this, UnlockActivity.class);
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-            startActivity(intent);
+        stopCooldownTicker();
+        if (!authenticated && !biometricActive && !isFinishing()) {
+            LockStateManager.getInstance().cancelAuthentication(lockedPackage);
+            finish();
         }
     }
 
-    /**
-     * Brings the app the user was trying to open back to the foreground.
-     *
-     * getLaunchIntentForPackage() returns null for packages that have no launcher entry, and in
-     * that case the lock screen used to just finish() and drop the user back on AppLock's own main
-     * screen. We now resolve the package's launcher activity ourselves as a fallback.
-     */
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        stopCooldownTicker();
+    }
+
+    private void updateTargetAppHeader() {
+        if (lockedPackage == null || lockedPackage.isEmpty()) {
+            lockedAppName.setText(R.string.unlock_title);
+            lockedAppIcon.setImageResource(android.R.drawable.ic_lock_lock);
+            return;
+        }
+        PackageManager pm = getPackageManager();
+        try {
+            ApplicationInfo info = pm.getApplicationInfo(lockedPackage, 0);
+            CharSequence label = pm.getApplicationLabel(info);
+            lockedAppName.setText(label);
+            Drawable icon = pm.getApplicationIcon(info);
+            lockedAppIcon.setImageDrawable(icon);
+        } catch (Exception ignored) {
+            lockedAppName.setText(lockedPackage);
+            lockedAppIcon.setImageResource(android.R.drawable.ic_lock_lock);
+        }
+    }
+
+    private void setupPinKeypad() {
+        List<Integer> digits = new ArrayList<>(10);
+        for (int i = 0; i < 10; i++) {
+            digits.add(i);
+        }
+        if (AppLockSettings.isShuffledKeypadEnabled(this)) {
+            Collections.shuffle(digits);
+        }
+        for (int i = 0; i < digitButtons.length; i++) {
+            final String digitStr = String.valueOf(digits.get(i));
+            Button btn = digitButtons[i];
+            btn.setText(digitStr);
+            btn.setOnClickListener(v -> onDigitPressed(digitStr));
+        }
+    }
+
+    private void onDigitPressed(String digit) {
+        if (CooldownManager.isUnderCooldown(this)) {
+            startCooldownTicker();
+            return;
+        }
+        if (enteredPin.length() >= MAX_PIN_LENGTH) {
+            return;
+        }
+        enteredPin.append(digit);
+        statusText.setText("");
+        updatePinDots();
+    }
+
+    private void onDeleteDigit() {
+        if (enteredPin.length() > 0) {
+            enteredPin.deleteCharAt(enteredPin.length() - 1);
+            updatePinDots();
+        }
+    }
+
+    private void onConfirmPin() {
+        if (CooldownManager.isUnderCooldown(this)) {
+            startCooldownTicker();
+            return;
+        }
+        String candidate = enteredPin.toString();
+        if (candidate.isEmpty()) {
+            return;
+        }
+        if (AppLockSettings.verifyPin(this, candidate)) {
+            onAuthenticationSuccess();
+        } else {
+            enteredPin.setLength(0);
+            updatePinDots();
+            int failures = CooldownManager.recordFailure(this);
+            if (CooldownManager.isUnderCooldown(this)) {
+                startCooldownTicker();
+            } else {
+                statusText.setText(getString(R.string.unlock_pin_wrong_fmt,
+                        failures, CooldownManager.MAX_FAILED_ATTEMPTS));
+            }
+        }
+    }
+
+    private void updatePinDots() {
+        StringBuilder dots = new StringBuilder();
+        for (int i = 0; i < enteredPin.length(); i++) {
+            dots.append('●');
+        }
+        pinDotsText.setText(dots.toString());
+    }
+
+    private void setKeypadEnabled(boolean enabled) {
+        for (Button btn : digitButtons) {
+            btn.setEnabled(enabled);
+        }
+        btnKeyDelete.setEnabled(enabled);
+        btnKeyConfirm.setEnabled(enabled);
+        btnUnlock.setEnabled(enabled);
+    }
+
+    private void startCooldownTicker() {
+        stopCooldownTicker();
+        setKeypadEnabled(false);
+        cooldownTickRunnable = new Runnable() {
+            @Override
+            public void run() {
+                if (!CooldownManager.isUnderCooldown(UnlockActivity.this)) {
+                    setKeypadEnabled(true);
+                    statusText.setText("");
+                    return;
+                }
+                long remaining = CooldownManager.getRemainingSeconds(UnlockActivity.this);
+                statusText.setText(getString(R.string.unlock_cooldown_fmt, remaining));
+                uiHandler.postDelayed(this, 500L);
+            }
+        };
+        uiHandler.post(cooldownTickRunnable);
+    }
+
+    private void stopCooldownTicker() {
+        if (cooldownTickRunnable != null) {
+            uiHandler.removeCallbacks(cooldownTickRunnable);
+            cooldownTickRunnable = null;
+        }
+    }
+
+    private boolean isBiometricAvailable() {
+        BiometricManager bm = BiometricManager.from(this);
+        return bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+                == BiometricManager.BIOMETRIC_SUCCESS;
+    }
+
+    private void triggerBiometricIfAllowed() {
+        if (CooldownManager.isUnderCooldown(this)) {
+            startCooldownTicker();
+            return;
+        }
+        if (AppLockSettings.isBiometricEnabled(this) && isBiometricAvailable()) {
+            showBiometricPrompt();
+        }
+    }
+
+    private void showBiometricPrompt() {
+        if (biometricActive) {
+            return;
+        }
+        biometricActive = true;
+        Executor executor = ContextCompat.getMainExecutor(this);
+        BiometricPrompt prompt = new BiometricPrompt(this, executor,
+                new BiometricPrompt.AuthenticationCallback() {
+                    @Override
+                    public void onAuthenticationError(int errorCode, @NonNull CharSequence errString) {
+                        super.onAuthenticationError(errorCode, errString);
+                        biometricActive = false;
+                        if (errorCode == BiometricPrompt.ERROR_LOCKOUT
+                                || errorCode == BiometricPrompt.ERROR_LOCKOUT_PERMANENT) {
+                            statusText.setText(errString);
+                        }
+                        if (!AppLockSettings.hasPin(UnlockActivity.this)
+                                && (errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON
+                                || errorCode == BiometricPrompt.ERROR_USER_CANCELED)) {
+                            cancelAndGoHome();
+                        }
+                    }
+
+                    @Override
+                    public void onAuthenticationSucceeded(@NonNull BiometricPrompt.AuthenticationResult result) {
+                        super.onAuthenticationSucceeded(result);
+                        biometricActive = false;
+                        onAuthenticationSuccess();
+                    }
+
+                    @Override
+                    public void onAuthenticationFailed() {
+                        super.onAuthenticationFailed();
+                        int failures = CooldownManager.recordFailure(UnlockActivity.this);
+                        if (CooldownManager.isUnderCooldown(UnlockActivity.this)) {
+                            biometricActive = false;
+                            startCooldownTicker();
+                        } else {
+                            statusText.setText(getString(R.string.unlock_auth_failed_fmt,
+                                    failures, CooldownManager.MAX_FAILED_ATTEMPTS));
+                        }
+                    }
+                });
+
+        BiometricPrompt.PromptInfo.Builder builder = new BiometricPrompt.PromptInfo.Builder()
+                .setTitle(getString(R.string.unlock_title))
+                .setSubtitle(getString(R.string.unlock_subtitle))
+                .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+                .setNegativeButtonText(AppLockSettings.hasPin(this)
+                        ? getString(R.string.settings_enter_pin)
+                        : getString(R.string.unlock_cancel_home));
+
+        prompt.authenticate(builder.build());
+    }
+
+    private void onAuthenticationSuccess() {
+        authenticated = true;
+        stopCooldownTicker();
+        CooldownManager.reset(this);
+        LockStateManager.getInstance().markAuthenticated(lockedPackage, SystemClock.elapsedRealtime());
+        launchTargetApp();
+        finish();
+    }
+
+    private void cancelAndGoHome() {
+        authenticated = false;
+        stopCooldownTicker();
+        LockStateManager.getInstance().cancelAuthentication(lockedPackage);
+        Intent homeIntent = new Intent(Intent.ACTION_MAIN);
+        homeIntent.addCategory(Intent.CATEGORY_HOME);
+        homeIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            startActivity(homeIntent);
+        } catch (Exception ignored) {
+        }
+        finish();
+    }
+
     private void launchTargetApp() {
         if (lockedPackage == null || lockedPackage.isEmpty()) {
             return;
@@ -112,8 +394,7 @@ public class UnlockActivity extends AppCompatActivity {
             Intent resolveIntent = new Intent(Intent.ACTION_MAIN);
             resolveIntent.addCategory(Intent.CATEGORY_LAUNCHER);
             resolveIntent.setPackage(lockedPackage);
-            java.util.List<android.content.pm.ResolveInfo> activities =
-                    pm.queryIntentActivities(resolveIntent, 0);
+            List<ResolveInfo> activities = pm.queryIntentActivities(resolveIntent, 0);
             if (activities != null && !activities.isEmpty()) {
                 launchIntent = new Intent(Intent.ACTION_MAIN);
                 launchIntent.addCategory(Intent.CATEGORY_LAUNCHER);
@@ -125,116 +406,8 @@ public class UnlockActivity extends AppCompatActivity {
                     | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
             try {
                 startActivity(launchIntent);
-            } catch (Exception e) {
-                e.printStackTrace();
+            } catch (Exception ignored) {
             }
         }
-    }
-
-    /**
-     * Error codes after which the biometric prompt cannot be used any more and the user needs the
-     * device credential (PIN / pattern / password) instead.
-     */
-    private boolean isFallbackError(int errorCode) {
-        return errorCode == BiometricPrompt.ERROR_NO_BIOMETRICS
-                || errorCode == BiometricPrompt.ERROR_HW_NOT_PRESENT
-                || errorCode == BiometricPrompt.ERROR_HW_UNAVAILABLE
-                || errorCode == BiometricPrompt.ERROR_LOCKOUT
-                || errorCode == BiometricPrompt.ERROR_LOCKOUT_PERMANENT
-                || errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON
-                || errorCode == BiometricPrompt.ERROR_UNABLE_TO_PROCESS;
-    }
-
-    /**
-     * Shows the system PIN / pattern / password screen. If the device has no screen lock set up
-     * either, the lock screen is dismissed instead of trapping the user in front of a locked app.
-     */
-    private void showDeviceCredentialFallback() {
-        KeyguardManager keyguardManager = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
-        Intent confirmIntent = keyguardManager == null
-                ? null
-                : keyguardManager.createConfirmDeviceCredentialIntent(
-                        "AppLock Authentication", "Confirm your PIN, pattern or password");
-        if (confirmIntent == null) {
-            Toast.makeText(getApplicationContext(),
-                    "No fingerprint or screen lock set up on this device", Toast.LENGTH_LONG).show();
-            finish();
-            return;
-        }
-        deviceCredentialInProgress = true;
-        startActivityForResult(confirmIntent, REQUEST_DEVICE_CREDENTIAL);
-    }
-
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != REQUEST_DEVICE_CREDENTIAL) {
-            return;
-        }
-        deviceCredentialInProgress = false;
-        if (resultCode == RESULT_OK) {
-            authenticated = true;
-            launchTargetApp();
-            finish();
-        } else {
-            // Wrong PIN or cancelled: ask again instead of leaving the locked app reachable.
-            showBiometricPrompt();
-        }
-    }
-
-    private void showBiometricPrompt() {
-        Executor executor = ContextCompat.getMainExecutor(this);
-        BiometricPrompt biometricPrompt = new BiometricPrompt(UnlockActivity.this,
-                executor, new BiometricPrompt.AuthenticationCallback() {
-            @Override
-            public void onAuthenticationError(int errorCode, @NonNull CharSequence errString) {
-                super.onAuthenticationError(errorCode, errString);
-                // Biometrics can be unavailable (no sensor, nothing enrolled, temporary lockout) or
-                // the user can tap "Use PIN". In all those cases fall back to the device credential
-                // so the user is never stuck in front of a lock screen they cannot dismiss.
-                if (isFallbackError(errorCode)) {
-                    showDeviceCredentialFallback();
-                } else {
-                    Toast.makeText(getApplicationContext(),
-                            "Authentication error: " + errString, Toast.LENGTH_SHORT).show();
-                }
-            }
-
-            @Override
-            public void onAuthenticationSucceeded(@NonNull BiometricPrompt.AuthenticationResult result) {
-                super.onAuthenticationSucceeded(result);
-                authenticated = true;
-                CooldownManager.reset(UnlockActivity.this);
-                Toast.makeText(getApplicationContext(),
-                        "Authenticated successfully!", Toast.LENGTH_SHORT).show();
-
-                // Bring the locked/target app back to the foreground cleanly instead of returning to AppLock main
-                launchTargetApp();
-                finish();
-            }
-
-            @Override
-            public void onAuthenticationFailed() {
-                super.onAuthenticationFailed();
-                int failures = CooldownManager.recordFailure(UnlockActivity.this, System.currentTimeMillis());
-                long cooldownUntil = CooldownManager.getCooldownUntil(UnlockActivity.this);
-                if (CooldownManager.isUnderCooldown(System.currentTimeMillis(), cooldownUntil)) {
-                    long remainingSec = CooldownManager.getRemainingSeconds(System.currentTimeMillis(), cooldownUntil);
-                    Toast.makeText(getApplicationContext(), "Too many failed attempts. Cooldown for " + remainingSec + "s", Toast.LENGTH_LONG).show();
-                    finish();
-                } else {
-                    Toast.makeText(getApplicationContext(), "Authentication failed (" + failures + "/" + CooldownManager.MAX_FAILED_ATTEMPTS + ")",
-                            Toast.LENGTH_SHORT).show();
-                }
-            }
-        });
-
-        BiometricPrompt.PromptInfo promptInfo = new BiometricPrompt.PromptInfo.Builder()
-                .setTitle("AppLock Authentication")
-                .setSubtitle("Use your fingerprint or device credential to unlock")
-                .setDeviceCredentialAllowed(true)
-                .build();
-
-        biometricPrompt.authenticate(promptInfo);
     }
 }

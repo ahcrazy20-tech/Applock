@@ -1,22 +1,114 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:gravity="center"
-    android:padding="24dp">
+    android:fillViewport="true"
+    android:background="?android:attr/colorBackground">
 
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="@string/unlock_title"
-        android:textSize="20sp"
-        android:layout_marginBottom="16dp"/>
-
-    <Button
-        android:id="@+id/btnUnlock"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Unlock with fingerprint or PIN"/>
+        android:orientation="vertical"
+        android:gravity="center_horizontal"
+        android:padding="24dp">
 
-</LinearLayout>
+        <ImageView
+            android:id="@+id/lockedAppIcon"
+            android:layout_width="64dp"
+            android:layout_height="64dp"
+            android:layout_marginTop="16dp"
+            android:layout_marginBottom="12dp"
+            android:contentDescription="@string/unlock_app_icon_desc"
+            android:src="@android:drawable/ic_lock_lock" />
+
+        <TextView
+            android:id="@+id/lockedAppName"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/unlock_title"
+            android:textSize="22sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="4dp" />
+
+        <TextView
+            android:id="@+id/unlockSubtitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/unlock_subtitle"
+            android:textSize="14sp"
+            android:alpha="0.75"
+            android:gravity="center"
+            android:layout_marginBottom="16dp" />
+
+        <TextView
+            android:id="@+id/unlockStatusText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:textColor="@android:color/holo_red_dark"
+            android:minHeight="24dp"
+            android:layout_marginBottom="12dp" />
+
+        <LinearLayout
+            android:id="@+id/pinSection"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:gravity="center_horizontal"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/pinDotsText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:textSize="28sp"
+                android:letterSpacing="0.25"
+                android:minHeight="44dp"
+                android:layout_marginBottom="16dp" />
+
+            <GridLayout
+                android:id="@+id/pinKeypadGrid"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:columnCount="3"
+                android:rowCount="4"
+                android:useDefaultMargins="true">
+
+                <Button android:id="@+id/btnKey1" style="@style/Widget.MaterialComponents.Button.OutlinedButton" android:layout_width="76dp" android:layout_height="64dp" android:textSize="22sp" android:text="1" />
+                <Button android:id="@+id/btnKey2" style="@style/Widget.MaterialComponents.Button.OutlinedButton" android:layout_width="76dp" android:layout_height="64dp" android:textSize="22sp" android:text="2" />
+                <Button android:id="@+id/btnKey3" style="@style/Widget.MaterialComponents.Button.OutlinedButton" android:layout_width="76dp" android:layout_height="64dp" android:textSize="22sp" android:text="3" />
+
+                <Button android:id="@+id/btnKey4" style="@style/Widget.MaterialComponents.Button.OutlinedButton" android:layout_width="76dp" android:layout_height="64dp" android:textSize="22sp" android:text="4" />
+                <Button android:id="@+id/btnKey5" style="@style/Widget.MaterialComponents.Button.OutlinedButton" android:layout_width="76dp" android:layout_height="64dp" android:textSize="22sp" android:text="5" />
+                <Button android:id="@+id/btnKey6" style="@style/Widget.MaterialComponents.Button.OutlinedButton" android:layout_width="76dp" android:layout_height="64dp" android:textSize="22sp" android:text="6" />
+
+                <Button android:id="@+id/btnKey7" style="@style/Widget.MaterialComponents.Button.OutlinedButton" android:layout_width="76dp" android:layout_height="64dp" android:textSize="22sp" android:text="7" />
+                <Button android:id="@+id/btnKey8" style="@style/Widget.MaterialComponents.Button.OutlinedButton" android:layout_width="76dp" android:layout_height="64dp" android:textSize="22sp" android:text="8" />
+                <Button android:id="@+id/btnKey9" style="@style/Widget.MaterialComponents.Button.OutlinedButton" android:layout_width="76dp" android:layout_height="64dp" android:textSize="22sp" android:text="9" />
+
+                <Button android:id="@+id/btnKeyDelete" style="@style/Widget.MaterialComponents.Button.TextButton" android:layout_width="76dp" android:layout_height="64dp" android:textSize="18sp" android:text="@string/unlock_key_delete" />
+                <Button android:id="@+id/btnKey0" style="@style/Widget.MaterialComponents.Button.OutlinedButton" android:layout_width="76dp" android:layout_height="64dp" android:textSize="22sp" android:text="0" />
+                <Button android:id="@+id/btnKeyConfirm" style="@style/Widget.MaterialComponents.Button" android:layout_width="76dp" android:layout_height="64dp" android:textSize="16sp" android:text="@string/unlock_key_ok" />
+            </GridLayout>
+        </LinearLayout>
+
+        <Button
+            android:id="@+id/btnUnlock"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:text="@string/unlock_with_biometric" />
+
+        <Button
+            android:id="@+id/btnGoHome"
+            style="@style/Widget.MaterialComponents.Button.TextButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/unlock_cancel_home" />
+
+    </LinearLayout>
+</ScrollView>
