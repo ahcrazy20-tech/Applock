@@ -97,6 +97,15 @@
                 android:text="@string/section_privacy" />
 
             <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/hideInRecentsSwitch"
+                style="@style/Widget.Applock.Switch"
+                android:text="@string/settings_hide_in_recents" />
+
+            <TextView
+                style="@style/Widget.Applock.Hint"
+                android:text="@string/settings_hide_in_recents_desc" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/hideNotificationsSwitch"
                 style="@style/Widget.Applock.Switch"
                 android:text="@string/settings_hide_notifications" />

@@ -1,6 +1,7 @@
 package com.ahcrazy.applock;
 
 import android.accessibilityservice.AccessibilityService;
+import android.accessibilityservice.AccessibilityServiceInfo;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -21,6 +22,10 @@ public class AppLockAccessibilityService extends AccessibilityService {
     /** Time for the next screen to come up after the lock screen or the keyguard went away. */
     private static final long SETTLE_MS = 500L;
 
+    /** Inside the launcher the open-apps screen can appear without any window event. */
+    private static final int LAUNCHER_EVENTS =
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED | AccessibilityEvent.TYPE_VIEW_SCROLLED;
+
     private static volatile AppLockAccessibilityService instance;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -31,6 +36,8 @@ public class AppLockAccessibilityService extends AccessibilityService {
     private WindowClassifier classifier;
     private ForegroundDetector detector;
     private BroadcastReceiver screenReceiver;
+    private RecentsGuard recents;
+    private boolean watchingLauncher;
 
     /** Package in front, including AppLock itself. */
     private String foreground;
@@ -57,6 +64,7 @@ public class AppLockAccessibilityService extends AccessibilityService {
         rules = new LockRules.Watcher(this);
         classifier = new WindowClassifier(this);
         detector = new ForegroundDetector(this);
+        recents = new RecentsGuard(this, rules::get);
         screenReceiver = new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
@@ -77,8 +85,20 @@ public class AppLockAccessibilityService extends AccessibilityService {
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
-        if (rules == null || event == null || event.getPackageName() == null
-                || event.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+        if (rules == null || event == null) {
+            return;
+        }
+        if (event.getEventType() == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
+            recents.trigger();
+            return;
+        }
+        if (event.getPackageName() == null) {
+            return;
+        }
+        if (event.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            if (recents.isLauncher(event.getPackageName().toString())) {
+                recents.trigger();
+            }
             return;
         }
         String packageName = event.getPackageName().toString();
@@ -101,6 +121,18 @@ public class AppLockAccessibilityService extends AccessibilityService {
         foreground = packageName;
         lastOtherApp = packageName;
         enforceForeground();
+        recents.onWindowInFront(className, classifier.launchers());
+        watchLauncher(recents.isLauncher(packageName));
+    }
+
+    /** Listens to the frequent events only while the launcher is in front, to save battery. */
+    private void watchLauncher(boolean watch) {
+        AccessibilityServiceInfo info = watch == watchingLauncher ? null : getServiceInfo();
+        if (info != null) {
+            watchingLauncher = watch;
+            info.eventTypes = watch ? info.eventTypes | LAUNCHER_EVENTS : info.eventTypes & ~LAUNCHER_EVENTS;
+            setServiceInfo(info);
+        }
     }
 
     /**
@@ -158,6 +190,11 @@ public class AppLockAccessibilityService extends AccessibilityService {
     private void cleanUp() {
         instance = null;
         handler.removeCallbacksAndMessages(null);
+        watchingLauncher = false;
+        if (recents != null) {
+            recents.stop();
+            recents = null;
+        }
         if (rules != null) {
             rules.stop();
             rules = null;

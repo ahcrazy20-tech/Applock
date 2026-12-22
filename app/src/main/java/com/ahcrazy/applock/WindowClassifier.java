@@ -42,6 +42,11 @@ class WindowClassifier {
         this.context = context.getApplicationContext();
     }
 
+    /** Home screen apps, as of the last {@link #classify}. */
+    Set<String> launchers() {
+        return launchers;
+    }
+
     Kind classify(String packageName, String className) {
         if ("com.android.systemui".equals(packageName) || "android".equals(packageName)
                 || className.startsWith("android.widget.Toast")) {

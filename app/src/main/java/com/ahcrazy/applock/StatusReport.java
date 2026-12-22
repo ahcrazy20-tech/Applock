@@ -27,6 +27,8 @@ final class StatusReport {
                 + "\nGuard settings: " + AppLockSettings.isAntiTamperEnabled(context)
                 + "\nHide notifications: " + AppLockSettings.isHideNotificationsEnabled(context)
                 + ", access: " + NotificationHider.hasPermission(context)
+                + "\nHide in open apps: " + AppLockSettings.isHideInRecentsEnabled(context)
+                + ", last seen: " + RecentsGuard.lastResult()
                 + "\nLocking hours: " + AppLockSettings.getSchedule(context).enabled
                 + "\nLocked apps: " + AppLockSettings.getLockedApps(context).size();
     }

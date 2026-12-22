@@ -60,6 +60,7 @@ public final class AppLockSettings {
     static final String KEY_ACCESSIBILITY_ENGINE_ENABLED = "settings_accessibility_engine_enabled";
 
     private static final String KEY_HIDE_NOTIFICATIONS = "settings_hide_notifications";
+    private static final String KEY_HIDE_IN_RECENTS = "settings_hide_in_recents";
     private static final String KEY_NEW_APP_PROMPT = "settings_new_app_prompt";
     private static final String KEY_INTRUDER_PHOTO = "settings_intruder_photo";
     private static final String KEY_CREDENTIAL_IS_PATTERN = "credential_is_pattern";
@@ -77,7 +78,8 @@ public final class AppLockSettings {
             KEY_LOCKED_APPS, KEY_BIOMETRIC_ENABLED, KEY_RELOCK_TIMEOUT_MS, KEY_ANTI_TAMPER_ENABLED,
             KEY_SHUFFLED_KEYPAD, KEY_ACCESSIBILITY_ENGINE_ENABLED, KEY_HIDE_NOTIFICATIONS,
             KEY_NEW_APP_PROMPT, KEY_RELOCK_BY_APP, KEY_SCHEDULE_ENABLED, KEY_SCHEDULE_START,
-            KEY_SCHEDULE_END, KEY_AUTO_UPDATE, KEY_ACCENT, KEY_NIGHT_MODE
+            KEY_SCHEDULE_END, KEY_AUTO_UPDATE, KEY_ACCENT, KEY_NIGHT_MODE,
+            KEY_HIDE_IN_RECENTS
     };
 
     /** Relock policy constants. */
@@ -361,6 +363,15 @@ public final class AppLockSettings {
 
     static void setHideNotificationsEnabled(Context context, boolean enabled) {
         prefs(context).edit().putBoolean(KEY_HIDE_NOTIFICATIONS, enabled).apply();
+    }
+
+    /** Covers the previews of locked apps in the open-apps screen; needs the accessibility service. */
+    static boolean isHideInRecentsEnabled(Context context) {
+        return prefs(context).getBoolean(KEY_HIDE_IN_RECENTS, true);
+    }
+
+    static void setHideInRecentsEnabled(Context context, boolean enabled) {
+        prefs(context).edit().putBoolean(KEY_HIDE_IN_RECENTS, enabled).apply();
     }
 
     static boolean isNewAppPromptEnabled(Context context) {

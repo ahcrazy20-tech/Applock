@@ -107,6 +107,8 @@ public class SettingsActivity extends SecureActivity {
                 on -> AppLockSettings.setNewAppPromptEnabled(this, on));
         bind(R.id.autoUpdateSwitch, AppLockSettings.isAutoUpdateCheckEnabled(this),
                 on -> AppLockSettings.setAutoUpdateCheckEnabled(this, on));
+        bind(R.id.hideInRecentsSwitch, AppLockSettings.isHideInRecentsEnabled(this),
+                on -> AppLockSettings.setHideInRecentsEnabled(this, on));
         bind(R.id.hideNotificationsSwitch, AppLockSettings.isHideNotificationsEnabled(this)
                 && NotificationHider.hasPermission(this), this::setHideNotifications);
         bind(R.id.photoSwitch, AppLockSettings.isIntruderPhotoEnabled(this)

@@ -1,0 +1,251 @@
+package com.ahcrazy.applock;
+
+import android.accessibilityservice.AccessibilityService;
+import android.content.ComponentName;
+import android.content.res.Resources;
+import android.graphics.Point;
+import android.graphics.Rect;
+import android.hardware.display.DisplayManager;
+import android.os.Handler;
+import android.os.HandlerThread;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.util.Log;
+import android.view.Display;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Supplier;
+
+/**
+ * Covers the previews of locked apps while the open-apps screen is showing. Android draws those
+ * previews from pictures it took itself and gives other apps no way to blank them, so a cover on
+ * top is the only option. Only windows of the launcher are ever read.
+ */
+final class RecentsGuard {
+
+    private static final String TAG = "RecentsGuard";
+    /** While cards are covered: about once per frame, so the covers follow a swipe. */
+    private static final long FOLLOW_MS = 16L;
+    private static final long RESCAN_MS = 100L;
+    /** Looks after a trigger, because the screen may still be on its way in. */
+    private static final long[] LOOK_AGAIN_MS = {40L, 80L, 120L, 200L, 400L};
+    private static final long UNREADABLE_MS = 400L;
+
+    /** What the last open-apps screen looked like, for the status report. Names no apps. */
+    private static volatile String lastResult = "not seen yet";
+    /** Boxes on screen right now; read by tests. */
+    static volatile List<RecentsCover.Box> shown = Collections.emptyList();
+
+    private final AccessibilityService service;
+    private final Supplier<LockRules> rules;
+    private final LockedAppLabels labels;
+    private final RecentsCover cover;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final HandlerThread thread = new HandlerThread("AppLockRecents");
+    private final Handler worker;
+    private final Runnable look = this::look;
+    private final Runnable follow = this::follow;
+    private final String recentsPackage = recentsPackage();
+
+    private volatile boolean stopped;
+    private volatile Set<String> launchers = Collections.emptySet();
+    private volatile String windowClass = "";
+
+    // Worker thread only.
+    private int looks;
+    private List<RecentsScanner.Card> cards = Collections.emptyList();
+    private long scannedAtMs;
+    private long unreadableSinceMs;
+
+    RecentsGuard(AccessibilityService service, Supplier<LockRules> rules) {
+        this.service = service;
+        this.rules = rules;
+        labels = new LockedAppLabels(service);
+        cover = new RecentsCover(service);
+        thread.start();
+        worker = new Handler(thread.getLooper());
+        worker.post(() -> labels.get(rules.get().lockedAppsNow()));
+    }
+
+    static String lastResult() {
+        return lastResult;
+    }
+
+    boolean isLauncher(String packageName) {
+        return packageName.equals(recentsPackage) || launchers.contains(packageName);
+    }
+
+    /** An app or the launcher came to the front. */
+    void onWindowInFront(String className, Set<String> currentLaunchers) {
+        windowClass = className;
+        launchers = currentLaunchers;
+        trigger();
+    }
+
+    /** Something changed that may have brought up the open-apps screen. */
+    void trigger() {
+        if (!stopped && isWanted()) {
+            worker.post(() -> {
+                looks = 0;
+                if (cards.isEmpty()) {
+                    worker.removeCallbacks(look);
+                    worker.post(look);
+                }
+            });
+        }
+    }
+
+    void stop() {
+        stopped = true;
+        thread.quitSafely();
+        main.removeCallbacksAndMessages(null);
+        shown = Collections.emptyList();
+        cover.remove();
+    }
+
+    private boolean isWanted() {
+        LockRules current = rules.get();
+        return current.protectionEnabled && current.accessibilityEngineEnabled && current.hideInRecents
+                && !current.lockedAppsNow().isEmpty();
+    }
+
+    private void look() {
+        if (stopped) {
+            return;
+        }
+        RecentsScanner.Result result = isWanted() ? scan() : null;
+        if (result == null) {
+            cards = Collections.emptyList();
+            unreadableSinceMs = 0L;
+            hide();
+            if (looks < LOOK_AGAIN_MS.length) {
+                worker.postDelayed(look, LOOK_AGAIN_MS[looks++]);
+            }
+            return;
+        }
+        scannedAtMs = SystemClock.uptimeMillis();
+        looks = 0;
+        cards = result.locked;
+        lastResult = (result.readable ? "readable" : "not readable") + ", locked cards " + cards.size();
+        List<RecentsCover.Box> boxes = new ArrayList<>();
+        for (RecentsScanner.Card card : cards) {
+            if (card.node.isVisibleToUser()) {
+                boxes.add(new RecentsCover.Box(card.bounds, card.packageName));
+            }
+        }
+        if (result.readable) {
+            unreadableSinceMs = 0L;
+        } else if (isRecentsClass()) {
+            if (unreadableSinceMs == 0L) {
+                unreadableSinceMs = scannedAtMs;
+            } else if (scannedAtMs - unreadableSinceMs >= UNREADABLE_MS) {
+                // No card says which app it is, so all of them have to be hidden.
+                boxes.add(new RecentsCover.Box(screen(), null));
+            }
+        }
+        show(boxes);
+        worker.removeCallbacks(follow);
+        worker.postDelayed(cards.isEmpty() ? look : follow, cards.isEmpty() ? RESCAN_MS : FOLLOW_MS);
+    }
+
+    /** Moves the covers with their cards between two full scans. */
+    private void follow() {
+        if (stopped) {
+            return;
+        }
+        if (SystemClock.uptimeMillis() - scannedAtMs >= RESCAN_MS) {
+            look();
+            return;
+        }
+        List<RecentsScanner.Card> moved = new ArrayList<>();
+        List<RecentsCover.Box> boxes = new ArrayList<>();
+        for (RecentsScanner.Card card : cards) {
+            if (!card.node.refresh()) {
+                look();
+                return;
+            }
+            Rect now = new Rect();
+            card.node.getBoundsInScreen(now);
+            moved.add(new RecentsScanner.Card(card.node, card.packageName, now));
+            if (!card.node.isVisibleToUser()) {
+                continue;
+            }
+            // The next look comes a frame late, so cover where the card is heading as well.
+            Rect box = new Rect(now);
+            box.union(now.left + now.left - card.bounds.left, now.top + now.top - card.bounds.top,
+                    now.right + now.right - card.bounds.right, now.bottom + now.bottom - card.bounds.bottom);
+            boxes.add(new RecentsCover.Box(box, card.packageName));
+        }
+        cards = moved;
+        show(boxes);
+        worker.postDelayed(follow, FOLLOW_MS);
+    }
+
+    /** @return null when the open-apps screen is not showing */
+    private RecentsScanner.Result scan() {
+        try {
+            Map<String, String> names = labels.get(rules.get().lockedAppsNow());
+            for (AccessibilityWindowInfo window : service.getWindows()) {
+                if (window.getType() == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY
+                        || window.getType() == AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
+                    continue;
+                }
+                AccessibilityNodeInfo root = window.getRoot();
+                if (root == null || root.getPackageName() == null
+                        || !isLauncher(root.getPackageName().toString())) {
+                    continue;
+                }
+                RecentsScanner.Result result =
+                        RecentsScanner.scan(root, screen(), names, isRecentsClass());
+                if (result.recents) {
+                    return result;
+                }
+            }
+        } catch (RuntimeException e) {
+            // The launcher went away in the middle of the scan.
+            Log.w(TAG, "Scan failed", e);
+        }
+        return null;
+    }
+
+    private boolean isRecentsClass() {
+        return windowClass.toLowerCase(Locale.ROOT).contains("recents");
+    }
+
+    private Rect screen() {
+        Point size = new Point();
+        service.getSystemService(DisplayManager.class).getDisplay(Display.DEFAULT_DISPLAY).getRealSize(size);
+        return new Rect(0, 0, size.x, size.y);
+    }
+
+    private void show(List<RecentsCover.Box> boxes) {
+        main.post(() -> {
+            if (!stopped) {
+                cover.show(boxes);
+                shown = boxes;
+            }
+        });
+    }
+
+    private void hide() {
+        main.post(() -> {
+            shown = Collections.emptyList();
+            cover.remove();
+        });
+    }
+
+    /** The package that draws the open-apps screen, also when another launcher is the home app. */
+    private static String recentsPackage() {
+        Resources system = Resources.getSystem();
+        int id = system.getIdentifier("config_recentsComponentName", "string", "android");
+        ComponentName component = id == 0 ? null : ComponentName.unflattenFromString(system.getString(id));
+        return component == null ? "" : component.getPackageName();
+    }
+}

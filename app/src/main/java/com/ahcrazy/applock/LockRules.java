@@ -15,6 +15,7 @@ final class LockRules {
     final boolean accessibilityEngineEnabled;
     final boolean antiTamperEnabled;
     final boolean hideNotifications;
+    final boolean hideInRecents;
     private final Set<String> lockedApps;
     private final long defaultRelockMs;
     private final Map<String, Long> relockByApp;
@@ -26,6 +27,7 @@ final class LockRules {
         // Without a PIN this would only stop the owner from finishing the setup in Settings.
         antiTamperEnabled = AppLockSettings.isAntiTamperEnabled(context) && AppLockSettings.hasPin(context);
         hideNotifications = AppLockSettings.isHideNotificationsEnabled(context);
+        hideInRecents = AppLockSettings.isHideInRecentsEnabled(context);
         lockedApps = Collections.unmodifiableSet(AppLockSettings.getLockedApps(context));
         defaultRelockMs = AppLockSettings.getRelockTimeoutMs(context);
         relockByApp = AppLockSettings.getRelockByApp(context);
