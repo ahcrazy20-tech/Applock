@@ -50,13 +50,12 @@ admin_removed() {
 }
 restricted() { adb shell dumpsys user | grep -q "no_safe_boot"; }
 safe_mode() { adb shell dumpsys window | grep -oE 'mSafeMode=(true|false)' | grep -q true; }
+applock_pid() { adb shell pidof $PKG | tr -d '\r'; }
 stop_applock() {
-  # The process of the last test step can still be on its way out.
-  for _ in $(seq 10); do
-    adb shell am force-stop $PKG; sleep 1
-    [ -n "$(adb shell pidof $PKG | tr -d '\r')" ] || return 0
-  done
-  adb shell ps -A | grep $PKG; adb shell dumpsys activity processes $PKG | head -n 40; return 1
+  adb shell am force-stop $PKG; sleep 2
+  # Android 15 does not force-stop a device owner, so end its process the way low memory would.
+  [ -z "$(applock_pid)" ] || { echo "  Android refused to force-stop AppLock"; adb shell kill -9 $(applock_pid); sleep 1; }
+  [ -z "$(applock_pid)" ]
 }
 undo_by_adb() {
   local out
