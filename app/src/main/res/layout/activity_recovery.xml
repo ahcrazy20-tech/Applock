@@ -58,6 +58,14 @@
                 android:layout_height="wrap_content"
                 android:text="@string/recovery_use_phone_lock"
                 android:visibility="gone" />
+
+            <Button
+                android:id="@+id/btnUndoOwnerMode"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/owner_undo"
+                android:visibility="gone" />
         </LinearLayout>
     </ScrollView>
 </LinearLayout>

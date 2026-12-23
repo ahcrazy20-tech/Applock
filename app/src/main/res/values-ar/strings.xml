@@ -203,4 +203,7 @@
     <string name="report_title">انسخ تقرير الحالة</string>
     <string name="report_desc">نوع الموبايل وحالة الحماية، ابعته لو حاجة مش شغالة. من غير أسماء التطبيقات.</string>
     <string name="report_copied">التقرير اتنسخ</string>
+    <string name="owner_undo">إلغاء الوضع الخارق وترجيع كل البرامج</string>
+    <string name="owner_undo_done">تمام. كل البرامج رجعت، وAppLock مبقاش بيتحكم في الموبايل.</string>
+    <string name="owner_undo_partial">البرامج دي مرجعتش: %1$s. جرّب تاني.</string>
 </resources>
