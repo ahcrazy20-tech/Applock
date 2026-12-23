@@ -40,10 +40,29 @@ in_recents() { adb shell dumpsys activity recents | grep -E '^ *\* Recent' | gre
 running() { [ -n "$(adb shell pidof $TARGET | tr -d '\r')" ]; }
 data_kept() { adb shell cat /data/data/$TARGET/files/applock-marker 2>/dev/null | grep -q keep-me; }
 is_owner() { adb shell dumpsys device_policy | grep -A4 'Device Owner' | grep -q $PKG; }
-admin_active() { adb shell dumpsys device_policy | grep -q 'AppLockDeviceAdminReceiver'; }
+# Android tells the admin first and removes it a moment later.
+admin_removed() {
+  for _ in $(seq 20); do
+    adb shell dumpsys device_policy | sed -n '/Enabled Device Admins/,/^ *$/p' | grep -q "$PKG/" || return 0
+    sleep 1
+  done
+  adb shell dumpsys device_policy | grep -n "$PKG"; return 1
+}
 restricted() { adb shell dumpsys user | grep -q "no_safe_boot"; }
 safe_mode() { adb shell dumpsys window | grep -oE 'mSafeMode=(true|false)' | grep -q true; }
-undo_by_adb() { adb shell am broadcast -n $PKG/.OwnerRecoveryReceiver --es code "$1" | tee /dev/stderr | grep -q "$2"; }
+stop_applock() {
+  # The process of the last test step can still be on its way out.
+  for _ in $(seq 10); do
+    adb shell am force-stop $PKG; sleep 1
+    [ -n "$(adb shell pidof $PKG | tr -d '\r')" ] || return 0
+  done
+  adb shell ps -A | grep $PKG; adb shell dumpsys activity processes $PKG | head -n 40; return 1
+}
+undo_by_adb() {
+  local out
+  out=$(adb shell am broadcast -n $PKG/.OwnerRecoveryReceiver --es code "$1")
+  echo "  $out"; grep -q "$2" <<< "$out"
+}
 picture() { # the log is the only way to see the screen
   adb exec-out screencap -p > screen.png
   python3 - "$1" <<'P'
@@ -78,7 +97,7 @@ check "AppLock is the device owner" is_owner
 check "refuses to stop an app when there is no recovery code" step refuseWithoutCode
 
 echo "== suspended"
-check "the app was opened and is in the open-apps list" opens
+check "the app opens" opens
 check "it is in the open-apps list" in_recents
 check "Android stops the app" step suspend
 check "it does not open" no opens
@@ -87,8 +106,7 @@ check "it is gone from the open-apps list" no in_recents
 adb shell input keyevent KEYCODE_APP_SWITCH; sleep 3; picture suspended-recents
 check "its icon stays" in_launcher
 echo "  process still running in the background: $(running && echo yes || echo no)"
-adb shell am force-stop $PKG
-check "AppLock is not running" test -z "$(adb shell pidof $PKG | tr -d '\r')"
+check "AppLock is stopped" stop_applock
 check "it does not open while AppLock is not running" no opens
 check "Android resumes it" step resume
 check "it opens again" opens
@@ -119,7 +137,7 @@ check "a wrong code is refused" undo_by_adb AAAA-AAAA-AAAA-AAAA refused
 check "and changes nothing" is_owner
 check "the right code works" undo_by_adb $CODE "everything undone"
 check "AppLock is no longer the owner" no is_owner
-check "nor a device admin" no admin_active
+check "nor a device admin" admin_removed
 check "safe mode is allowed" no restricted
 check "the app is back in the launcher" in_launcher
 check "the app opens" opens
