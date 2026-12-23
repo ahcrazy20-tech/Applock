@@ -87,6 +87,12 @@ ACTIVITY=$(adb shell cmd package resolve-activity --brief -a android.intent.acti
   -c android.intent.category.LAUNCHER $TARGET | tail -n 1 | tr -d '\r')
 echo "Android $(adb shell getprop ro.build.version.release), app under test: $ACTIVITY"
 
+# On Android 17 the app asks for permissions when it opens, and that dialog would be in front of it.
+for permission in $(adb shell dumpsys package $TARGET | tr -d '\r' | sed -n '/requested permissions:/,/install permissions:/p' |
+    grep -oE 'android\.permission\.[A-Z_0-9]+' | sort -u); do
+  adb shell pm grant $TARGET $permission > /dev/null 2>&1 < /dev/null
+done
+
 echo "== before owner mode"
 check "the app opens" opens
 adb shell "mkdir -p /data/data/$TARGET/files; echo keep-me > /data/data/$TARGET/files/applock-marker"
