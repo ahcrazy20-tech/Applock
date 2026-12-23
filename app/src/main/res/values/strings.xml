@@ -212,4 +212,7 @@
     <string name="report_title">Copy a status report</string>
     <string name="report_desc">Phone model and protection state, to send when something does not work. No app names.</string>
     <string name="report_copied">Report copied</string>
+    <string name="owner_undo">Turn off owner mode and restore all apps</string>
+    <string name="owner_undo_done">Done. All apps are back and AppLock no longer manages this phone.</string>
+    <string name="owner_undo_partial">These apps could not be restored: %1$s. Try again.</string>
 </resources>

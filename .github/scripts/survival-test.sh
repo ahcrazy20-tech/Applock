@@ -77,6 +77,21 @@ diagnose() {
 warned() { adb shell dumpsys notification --noredact | grep -q "pkg=$PKG .*id=1002"; }
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
 
+# Right after the first start of Android 14 its usage log can run more than 5 s behind, and the
+# usage engine sees nothing sooner than that log. Start once app switches show up in it at once.
+usage_log_keeps_up() {
+  local seen
+  for _ in $(seq 20); do
+    home
+    seen=$(adb shell dumpsys usagestats | grep -c 'ACTIVITY_RESUMED.*SettingsHomepageActivity')
+    adb shell am start -W -a android.settings.SETTINGS > /dev/null 2>&1; sleep 1
+    [ "$(adb shell dumpsys usagestats | grep -c 'ACTIVITY_RESUMED.*SettingsHomepageActivity')" -gt "$seen" ] && { home; return 0; }
+    sleep 3
+  done
+  echo "the usage log never kept up"; return 1
+}
+[ "$engine" != usage ] || usage_log_keeps_up || failed=1
+
 for how in swipe_away kill_process stop_button; do
   echo "== $engine, $how"
   prepare $engine

@@ -28,6 +28,7 @@ final class StatusReport {
                 + "\nBattery exemption: "
                 + (power != null && power.isIgnoringBatteryOptimizations(context.getPackageName()))
                 + "\nDevice admin: " + AppLockDeviceAdminReceiver.isAdminActive(context)
+                + ", device owner: " + OwnerMode.isActive(context)
                 + "\nFingerprint allowed: " + AppLockSettings.isBiometricEnabled(context)
                 + "\nGuard settings: " + AppLockSettings.isAntiTamperEnabled(context)
                 + "\nHide notifications: " + AppLockSettings.isHideNotificationsEnabled(context)

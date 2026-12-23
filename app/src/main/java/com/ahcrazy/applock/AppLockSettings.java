@@ -236,7 +236,20 @@ public final class AppLockSettings {
     static boolean setRecoveryCode(Context context, String code) {
         String record = newRecord(RecoveryCode.normalize(code));
         return record != null
-                && prefs(context).edit().putString(KEY_RECOVERY_RECORD, record).commit();
+                && prefs(context).edit().putString(KEY_RECOVERY_RECORD, record).commit()
+                && (!OwnerMode.isActive(context) || keepRecoveryCodeReadable(context));
+    }
+
+    /**
+     * Drops the Keystore layer of the recovery code's hash: {@link OwnerMode} must stay undoable
+     * even if the phone loses that key. The code is random (about 78 bits), so its hash cannot be
+     * guessed. False when there is no usable recovery code.
+     */
+    static boolean keepRecoveryCodeReadable(Context context) {
+        String record = prefs(context).getString(KEY_RECOVERY_RECORD, null);
+        String[] parts = open(record);
+        return parts != null && (record.startsWith(RECORD_PLAIN) || prefs(context).edit()
+                .putString(KEY_RECOVERY_RECORD, RECORD_PLAIN + parts[0] + "|" + parts[1]).commit());
     }
 
     static boolean matchesRecoveryCode(Context context, String code) {

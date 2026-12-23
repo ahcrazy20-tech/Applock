@@ -140,6 +140,12 @@
             </intent-filter>
         </receiver>
 
+        <!-- Way out of owner mode from a computer: only adb holds DUMP, and the recovery code is needed. -->
+        <receiver
+            android:name=".OwnerRecoveryReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+
         <receiver
             android:name=".BootReceiver"
             android:exported="false">
